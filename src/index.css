@@ -2,41 +2,45 @@
 
 :root {
   font-family: 'DM Sans', sans-serif;
-  color: #2e2826;
-  background: #fbf8f5;
+  color: #202b26;
+  background: #f6f7f2;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --ink: #2e2826;
-  --muted: #786f6b;
-  --pink: #bd858d;
-  --peach: #f2e5df;
-  --cream: #fbf8f5;
-  --line: #e9e2dc;
-  --purple: #755c63;
-  --surface: #fffdfb;
-  --accent: #9b6670;
-  --accent-soft: #f4e9e7;
+  --ink: #202b26;
+  --muted: #68746d;
+  --pink: #b58b55;
+  --peach: #e8eee8;
+  --cream: #f6f7f2;
+  --line: #dde4dd;
+  --purple: #315c49;
+  --surface: #fffefa;
+  --accent: #2f5c48;
+  --accent-soft: #e6eee8;
+  --accent-strong: #214735;
+  --signal: #ad8047;
   --font-heading: 'Manrope', 'DM Sans', sans-serif;
 }
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  color: #f2ece9;
-  background: #1d1918;
+  color: #eef2ed;
+  background: #151d19;
 
-  --ink: #f2ece9;
-  --muted: #b8ada8;
-  --pink: #d3a0a6;
-  --peach: #362d2b;
-  --cream: #1d1918;
-  --line: #3d3532;
-  --purple: #d4bdc0;
-  --surface: #292321;
-  --accent: #d3a0a6;
-  --accent-soft: #3c2d2e;
+  --ink: #eef2ed;
+  --muted: #aebbb2;
+  --pink: #d7b579;
+  --peach: #2a3a31;
+  --cream: #151d19;
+  --line: #39483e;
+  --purple: #b9cfbf;
+  --surface: #202b25;
+  --accent: #b9cfbf;
+  --accent-soft: #2a3b31;
+  --accent-strong: #dce8dd;
+  --signal: #d8b77c;
 }
 
 * {
@@ -47,12 +51,12 @@ html {
   min-width: 0;
   scroll-behavior: smooth;
   scroll-padding-top: 96px;
-  scrollbar-color: #bd858d #f2e9e4;
+  scrollbar-color: #8ca294 #e9eee8;
   scrollbar-width: thin;
 }
 
 html[data-theme='dark'] {
-  scrollbar-color: #846168 #28211f;
+  scrollbar-color: #5d7666 #202b25;
 }
 
 body {
@@ -71,30 +75,30 @@ html[data-theme='dark'] body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #f2e9e4;
+  background: #e9eee8;
 }
 
 html[data-theme='dark'] ::-webkit-scrollbar-track {
-  background: #28211f;
+  background: #202b25;
 }
 
 ::-webkit-scrollbar-thumb {
-  border: 3px solid #f2e9e4;
+  border: 3px solid #e9eee8;
   border-radius: 10px;
-  background: #bd858d;
+  background: #8ca294;
 }
 
 html[data-theme='dark'] ::-webkit-scrollbar-thumb {
-  border-color: #28211f;
-  background: #846168;
+  border-color: #202b25;
+  background: #5d7666;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9b6670;
+  background: #315c49;
 }
 
 ::-webkit-scrollbar-corner {
-  background: #f2e9e4;
+  background: #e9eee8;
 }
 
 button,

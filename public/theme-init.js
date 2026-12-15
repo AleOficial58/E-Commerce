@@ -6,7 +6,7 @@ try {
   document.documentElement.dataset.theme = theme
   document.querySelector('meta[name="theme-color"]')?.setAttribute(
     'content',
-    theme === 'dark' ? '#171419' : '#fff8f2',
+    theme === 'dark' ? '#151d19' : '#f6f7f2',
   )
 } catch {
   document.documentElement.dataset.theme =

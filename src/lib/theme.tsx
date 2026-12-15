@@ -31,7 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       'content',
-      theme === 'dark' ? '#171419' : '#fff8f2',
+      theme === 'dark' ? '#151d19' : '#f6f7f2',
     )
     try {
       window.localStorage.setItem('lumina:theme', theme)

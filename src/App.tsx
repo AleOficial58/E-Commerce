@@ -58,10 +58,16 @@ import { OrderMessages } from './components/OrderMessages'
 import { NotificationCenter } from './components/NotificationCenter'
 import { useNotificationStore } from './lib/notificationStore'
 import { getArgentinaDateInputValue } from './lib/deliveryEstimate'
+import {
+  calculateShippingCost,
+  FREE_SHIPPING_THRESHOLD_ARS,
+  STANDARD_SHIPPING_COST_ARS,
+} from './lib/shipping'
 import { getOrderStatusLabel, getPaymentStatusLabel } from './lib/orderLabels'
 import { ThemeToggleButton } from './lib/theme'
 import { showConfirmation } from './lib/sweetAlert'
 import './App.css'
+import './styles/design-system.css'
 
 type IconName =
   | 'arrow'
@@ -80,6 +86,7 @@ type IconName =
   | 'user'
 
 const emptyReviewSummary: ReviewSummary = { ratingAverage: 0, reviewCount: 0 }
+const copyrightYear = new Date().getFullYear()
 
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const common = {
@@ -197,9 +204,9 @@ const heroSlides = [
 ]
 
 const announcementMessages = [
-  'Reseñas habilitadas para compras verificadas',
-  'Consultá el detalle y el total antes de continuar',
-  'Tus opiniones ayudan a comprar con más información',
+  'Opiniones disponibles tras una compra confirmada',
+  'Consultá el costo de envío y el total antes de pagar',
+  'Pagos procesados por Mercado Pago Checkout Pro',
 ]
 
 function getErrorCode(error: unknown): string {
@@ -624,8 +631,8 @@ function ProductDetailPage({
         <a className="wordmark product-detail-wordmark" href="/" aria-label="Lúmina, inicio">lúmina<span className="wordmark-star">✳</span></a>
         <div className="product-detail-header-actions">
           <ThemeToggleButton />
-          <button className="product-detail-cart-link" type="button" onClick={onOpenCart} aria-label={cartCount ? `Tu bolso, ${cartCount} unidades` : 'Tu bolso vacío'}>
-            <Icon name="bag" size={16} /> Tu bolso <span>{cartCount || ''}</span>
+          <button className="product-detail-cart-link" type="button" onClick={onOpenCart} aria-label={cartCount ? `Carrito, ${cartCount} unidades` : 'Carrito vacío'}>
+            <Icon name="bag" size={16} /> Carrito <span>{cartCount || ''}</span>
           </button>
         </div>
       </header>
@@ -687,17 +694,17 @@ function ProductDetailPage({
                 <button type="button" aria-label="Agregar una unidad" onClick={() => setQuantity((current) => Math.min(maxAvailable, current + 1))} disabled={selectedQuantity >= maxAvailable}><Icon name="plus" size={15} /></button>
               </div>
               <button className={`button button-dark product-detail-add${cartJustAdded ? ' is-added' : ''}`} type="button" disabled={disabled || maxAvailable < 1} onClick={() => {
-                if (onAdd(product, selectedQuantity)) setPurchaseNotice('Se agregó al bolso. Podés seguir explorando o revisar tu selección.')
+                if (onAdd(product, selectedQuantity)) setPurchaseNotice('Se agregó al carrito. Podés seguir explorando o revisar tu selección.')
                 else setPurchaseNotice('No pudimos agregar esa cantidad. Revisá el stock disponible.')
               }}>
-                {cartJustAdded ? 'Agregado al bolso' : 'Agregar al bolso'} <Icon name={cartJustAdded ? 'check' : 'bag'} size={17} />
+                {cartJustAdded ? 'Agregado al carrito' : 'Agregar al carrito'} <Icon name={cartJustAdded ? 'check' : 'bag'} size={17} />
               </button>
             </div>
             {purchaseNotice && <p className="product-purchase-notice" role="status">{purchaseNotice}</p>}
 
             <div className="product-detail-trust">
               <p><Icon name="check" size={15} /><span><strong>Pago en Mercado Pago</strong><small>Mercado Pago procesa el pago de tu compra.</small></span></p>
-              <p><Icon name="box" size={15} /><span><strong>Envío</strong><small>El costo y las opciones se muestran al continuar con la compra.</small></span></p>
+              <p><Icon name="box" size={15} /><span><strong>Envío</strong><small>Estándar: {money.format(STANDARD_SHIPPING_COST_ARS)}. Sin cargo desde {money.format(FREE_SHIPPING_THRESHOLD_ARS)}.</small></span></p>
             </div>
 
             <a className="product-seller-card" href="#vendedor">
@@ -958,7 +965,7 @@ const ProductCard = memo(function ProductCard({
           <Icon name="heart" size={19} />
         </button>
         <button className={`quick-add${addedToCart ? ' is-added' : ''}`} onClick={() => onAdd(product)} disabled={disabled} aria-live="polite">
-          <Icon name={addedToCart ? 'check' : 'plus'} size={17} /> {addedToCart ? 'Agregado al bolso' : 'Agregar al bolso'}
+          <Icon name={addedToCart ? 'check' : 'plus'} size={17} /> {addedToCart ? 'Agregado al carrito' : 'Agregar al carrito'}
         </button>
       </div>
       <div className="product-info">
@@ -1968,7 +1975,7 @@ function Storefront() {
         setAccountError('')
       })
       .catch((error: unknown) => {
-        console.error('No se pudo sincronizar el bolso y los favoritos con Firestore.', error)
+        console.error('No se pudo sincronizar el carrito y los favoritos con Firestore.', error)
         if (active) {
           setStoreReadyForUid(null)
           setAccountError(getProfileErrorMessage(error))
@@ -2034,7 +2041,7 @@ function Storefront() {
     try {
       saveGuestStore({ favorites, cart })
     } catch (error) {
-      console.error('No se pudieron guardar los datos locales del bolso y favoritos.', error)
+      console.error('No se pudieron guardar los datos locales del carrito y favoritos.', error)
     }
   }, [authLoading, cart, favorites, storeLoading, user])
 
@@ -2049,7 +2056,7 @@ function Storefront() {
         () => saveUserStore(uid, store),
       )
       .catch((error: unknown) => {
-        console.error('No se pudieron guardar el bolso y los favoritos en Firestore.', error)
+        console.error('No se pudieron guardar el carrito y los favoritos en Firestore.', error)
         if (user?.uid === uid) setAccountError(getProfileErrorMessage(error))
       })
   }, [cart, favorites, storeLoading, storeReadyForUid, user])
@@ -2154,7 +2161,7 @@ function Storefront() {
     (total, item) => total + item.product.price * item.quantity,
     0,
   )
-  const estimatedShipping = cartTotal >= 45000 ? 0 : cartTotal === 0 ? 0 : 3500
+  const estimatedShipping = calculateShippingCost(cartTotal)
   const favoriteProducts = catalog.filter((product) => favorites.includes(product.id))
   const customerProfileLoading =
     Boolean(user) && customerProfileLoadedForUid !== user?.uid
@@ -2196,7 +2203,7 @@ function Storefront() {
       setCartFeedbackProductId('')
       cartFeedbackTimeout.current = null
     }, 1400)
-    setNotice(`${quantity} ${quantity === 1 ? 'unidad' : 'unidades'} de ${product.name} se sumaron a tu bolso`)
+    setNotice(`${quantity} ${quantity === 1 ? 'unidad' : 'unidades'} de ${product.name} se agregaron al carrito`)
     return true
   }, [])
   const openProductDetails = useCallback((product: Product) => {
@@ -2325,7 +2332,7 @@ function Storefront() {
           ? verificationEmailMessage
           : authMode === 'register'
             ? 'Tu cuenta ya está creada. Revisá el aviso en Mi cuenta.'
-            : '¡Qué lindo verte de nuevo!',
+            : 'Sesión iniciada correctamente.',
       )
 
       try {
@@ -2523,13 +2530,13 @@ function Storefront() {
       postalCode: String(formData.get('shipping-postal') ?? '').trim(),
     }
     if (cartItems.length === 0) {
-      setCheckoutError('Tu bolso está vacío. Agregá algún producto antes de continuar.')
+      setCheckoutError('Tu carrito está vacío. Agregá algún producto antes de continuar.')
       return
     }
     if (cartItems.some(({ product, quantity }) =>
       quantity > Math.min(product.stock ?? 50, MAX_ORDER_QUANTITY),
     )) {
-      setCheckoutError('Alguna cantidad de tu bolso supera el stock disponible o el máximo de 20 unidades por producto. Ajustala antes de continuar.')
+      setCheckoutError('Alguna cantidad de tu carrito supera el stock disponible o el máximo de 20 unidades por producto. Ajustala antes de continuar.')
       return
     }
     setCheckoutBusy(true)
@@ -3381,7 +3388,7 @@ function Storefront() {
           </button>
           <button
             className="icon-button bag-button"
-            aria-label={cartCount ? `Abrir bolso, ${cartCount} productos` : 'Abrir bolso, vacío'}
+            aria-label={cartCount ? `Abrir carrito, ${cartCount} productos` : 'Abrir carrito, vacío'}
             onClick={() => setCartOpen(true)}
           >
             <Icon name="bag" />
@@ -3392,17 +3399,16 @@ function Storefront() {
 
       <section className="hero" id="inicio">
         <div className="hero-copy">
-          <span className="eyebrow"><span className="eyebrow-dot" /> COLECCIÓN PRIMAVERA · 2026</span>
-          <h1>Tu estilo,<br />tu pequeña <span>dosis de magia.</span></h1>
-          <p>Accesorios que dicen mucho de vos. Encontrá ese detalle que convierte cualquier día en uno especial.</p>
+          <span className="eyebrow"><span className="eyebrow-dot" /> ACCESORIOS · SELECCIÓN LÚMINA</span>
+          <h1>Detalles para<br />acompañar <span>tu estilo.</span></h1>
+          <p>Una selección de accesorios y complementos para sumar carácter a lo cotidiano. Explorá, compará y elegí con información clara.</p>
           <a className="button button-dark" href="#productos">
-            Explorar colección <Icon name="arrow" size={17} />
+            Ver colección <Icon name="arrow" size={17} />
           </a>
           <div className="hero-note">
             <span className="benefit-icon"><Icon name="lock" size={16} /></span>
-            <span><strong>Compra responsable</strong> · opiniones de compras verificadas</span>
+            <span><strong>Pago procesado por Mercado Pago</strong> · no guardamos datos de tarjeta</span>
           </div>
-          <span className="hero-scribble" aria-hidden="true">✳</span>
         </div>
         <div
           className="hero-visual"
@@ -3416,7 +3422,6 @@ function Storefront() {
             fetchPriority="high"
             decoding="async"
           />
-          <div className="hero-sticker"><span>shine<br />your way</span><b>✳</b></div>
           <div className="hero-caption">
             <button type="button" onClick={() => setHeroSlideIndex((current) => (current + heroSlides.length - 1) % heroSlides.length)} aria-label="Imagen anterior">‹</button>
             <span>{String(heroSlideIndex + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}</span>
@@ -3427,18 +3432,17 @@ function Storefront() {
             </button>
           </div>
         </div>
-        <span className="hero-side-note">HECHO PARA BRILLAR · DESDE BUENOS AIRES</span>
       </section>
 
       <section className="benefit-strip" aria-label="Beneficios">
-        <div><span className="benefit-icon" aria-hidden="true">$</span><span><strong>Total visible antes de pagar</strong><small>Precio y envío informados en el checkout</small></span></div>
-        <div><span className="benefit-icon"><Icon name="lock" size={17} /></span><span><strong>Pago en Mercado Pago</strong><small>Checkout externo y seguro</small></span></div>
-        <div><span className="benefit-icon">★</span><span><strong>Opiniones verificadas</strong><small>Solo de compras acreditadas</small></span></div>
+        <div><span className="benefit-icon" aria-hidden="true">$</span><span><strong>Envío sin cargo desde {money.format(FREE_SHIPPING_THRESHOLD_ARS)}</strong><small>El total se informa antes de pagar</small></span></div>
+        <div><span className="benefit-icon"><Icon name="lock" size={17} /></span><span><strong>Pago procesado por Mercado Pago</strong><small>La tienda no almacena datos de tarjeta</small></span></div>
+        <div><span className="benefit-icon">✓</span><span><strong>Opiniones verificadas</strong><small>Disponibles tras una compra aprobada</small></span></div>
       </section>
 
       <section className="category-discovery section-wrap" aria-labelledby="category-discovery-title">
         <div className="discovery-heading">
-          <div><span className="eyebrow section-eyebrow">UN UNIVERSO PARA EXPLORAR</span><h2 id="category-discovery-title">¿Qué detalle buscás?</h2></div>
+          <div><span className="eyebrow section-eyebrow">EXPLORÁ LA COLECCIÓN</span><h2 id="category-discovery-title">Encontrá tu categoría</h2></div>
           <div className="discovery-actions">
             <button className="text-link shopping-guide-trigger" type="button" ref={shoppingGuideTriggerRef} onClick={() => setShoppingGuideOpen(true)}>
               ¿Primera vez? Cómo comprar
@@ -3464,8 +3468,8 @@ function Storefront() {
         <>
           <ProductRail
             id="deals"
-            title="Ofertas para aprovechar"
-            description="Piezas elegidas con precios especiales por tiempo limitado."
+            title="Precios especiales"
+            description="Una selección de productos con precio promocional."
             products={dealProducts}
             favorites={favorites}
             addedProductId={cartFeedbackProductId}
@@ -3494,9 +3498,9 @@ function Storefront() {
       <section className="collection section-wrap" id="productos">
         <div className="section-heading">
           <div>
-            <span className="eyebrow section-eyebrow">UN MUNDO DE DETALLES</span>
-            <h2>Encontrá tu <span>próximo favorito</span></h2>
-            <p className="collection-intro">Explorá accesorios, bijou y bolsos elegidos para acompañar tu estilo.</p>
+            <span className="eyebrow section-eyebrow">CATÁLOGO LÚMINA</span>
+            <h2>Elegí tu <span>próximo detalle</span></h2>
+            <p className="collection-intro">Explorá accesorios, bijou y complementos elegidos para acompañar tu estilo.</p>
           </div>
           <span className="collection-total">{categoryCounts.Todo} productos disponibles</span>
         </div>
@@ -3575,27 +3579,25 @@ function Storefront() {
           <span className="image-caption">UN TOQUE DE COLOR CAMBIA TODO</span>
         </div>
         <div className="inspiration-copy">
-          <span className="eyebrow section-eyebrow">TU MOMENTO, TU ESTILO</span>
-          <h2>Las reglas las<br />ponés <span>vos.</span></h2>
-          <p>Mezclá, combiná, probá. Nuestros accesorios están para acompañar todas tus versiones.</p>
-          <a className="button button-outline" href="#productos">Encontrá tu combinación <Icon name="arrow" size={17} /></a>
-          <span className="inspiration-doodle" aria-hidden="true">♡</span>
+          <span className="eyebrow section-eyebrow">ESTILO PERSONAL</span>
+          <h2>Tu forma de<br />combinar, <span>tu sello.</span></h2>
+          <p>Explorá distintas formas de combinar accesorios y encontrá las piezas que mejor expresan tu estilo.</p>
+          <a className="button button-outline" href="#productos">Explorar productos <Icon name="arrow" size={17} /></a>
         </div>
       </section>
 
       <section className="newsletter">
-        <span className="newsletter-star">✳</span>
-        <span className="eyebrow">COMPRÁ CON INFORMACIÓN CLARA</span>
-        <h2>Elegí con calma,<br /><span>comprá con confianza.</span></h2>
-        <p>Revisá materiales, precio, disponibilidad y opiniones verificadas antes de decidir.</p>
-        <a className="button button-dark" href="#productos">Volver al catálogo <Icon name="arrow" size={17} /></a>
-        <small>Las opiniones solo se habilitan luego de una compra aprobada.</small>
+        <span className="eyebrow">INFORMACIÓN ANTES DE DECIDIR</span>
+        <h2>Elegí con claridad.<br /><span>Comprá a tu ritmo.</span></h2>
+        <p>Consultá precio, disponibilidad, características y opiniones verificadas antes de continuar al pago.</p>
+        <a className="button button-dark" href="#productos">Ver el catálogo <Icon name="arrow" size={17} /></a>
+        <small>El pago se confirma después de la validación del proveedor de pagos.</small>
       </section>
 
       <footer className="site-footer">
         <div className="footer-top">
           <a className="wordmark footer-wordmark" href="#inicio">lúmina<span className="wordmark-star">✳</span></a>
-          <p>Un detalle, todo tu estilo.<br />Hecho con amor en Buenos Aires.</p>
+          <p>Accesorios y complementos.<br />Elegidos para acompañar tu estilo.</p>
           <div className="footer-links">
             <a href="#productos">La colección</a>
             <a href="#novedades">Nuestra inspiración</a>
@@ -3604,7 +3606,7 @@ function Storefront() {
           </div>
           <span className="social-note">Atención responsable · Lúmina</span>
         </div>
-        <div className="footer-bottom"><span>© 2026 Lúmina. Todos los detalles reservados.</span><span>Hecho para brillar <b>✳</b></span></div>
+        <div className="footer-bottom"><span>© {copyrightYear} Lúmina. Todos los derechos reservados.</span><span>Selección Lúmina <b>✳</b></span></div>
       </footer>
 
       {notice && <div className="toast" role="status"><Icon name="check" size={18} />{notice}</div>}
@@ -3616,26 +3618,26 @@ function Storefront() {
             <span className="auth-mark">✳</span>
             <span className="eyebrow section-eyebrow">TU ESPACIO LÚMINA</span>
             <h2 id="auth-title">
-              {authMode === 'login' ? 'Qué lindo verte' : authMode === 'register' ? 'Sumate al brillo' : 'Recuperá tu cuenta'}
+              {authMode === 'login' ? 'Ingresá a tu cuenta' : authMode === 'register' ? 'Crear una cuenta' : 'Restablecer contraseña'}
             </h2>
             <p>
               {authMode === 'login'
-                ? 'Ingresá a tu cuenta y seguí donde dejaste.'
+                ? 'Consultá tus compras y mantené tus favoritos sincronizados.'
                 : authMode === 'register'
-                  ? 'Creá tu cuenta para guardar tus favoritos. Te vamos a enviar un email para verificarla.'
-                  : 'Ingresá el email de tu cuenta y te mandamos un enlace para crear una contraseña nueva.'}
+                  ? 'Guardá favoritos y consultá tus compras. Te enviaremos un correo para verificar tu dirección.'
+                  : 'Ingresá el email asociado a tu cuenta y te enviaremos un enlace para restablecer la contraseña.'}
             </p>
             {!firebaseReady && <div className="firebase-hint"><Icon name="lock" size={16} /> Autenticación disponible al conectar Firebase en <code>.env.local</code>.</div>}
             <form onSubmit={handleAuthSubmit}>
-              {authMode === 'register' && <label>Tu nombre<input name="name" autoComplete="name" placeholder="¿Cómo te llamás?" required /></label>}
+              {authMode === 'register' && <label>Nombre y apellido<input name="name" autoComplete="name" placeholder="Nombre completo" required /></label>}
               <label>
                 {authMode === 'reset' ? 'Email de tu cuenta' : 'Email'}
-                <input id="auth-email" name="email" type="email" autoComplete="email" placeholder="hola@ejemplo.com" required />
+                <input id="auth-email" name="email" type="email" autoComplete="email" placeholder="nombre@ejemplo.com" required />
               </label>
               {authMode !== 'reset' && <label>Contraseña<input name="password" type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} placeholder="Mínimo 6 caracteres" minLength={6} required /></label>}
               {authError && <p className="form-error" role="alert">{authError}</p>}
               <button className="button button-dark auth-submit" type="submit" disabled={authBusy}>
-              {authBusy ? <><span className="button-spinner" aria-hidden="true" /> Un segundo…</> : <>{authMode === 'login' ? 'Ingresar' : authMode === 'register' ? 'Crear mi cuenta' : 'Enviar enlace de recuperación'}<Icon name="arrow" size={17} /></>}
+              {authBusy ? <><span className="button-spinner" aria-hidden="true" /> Procesando…</> : <>{authMode === 'login' ? 'Ingresar' : authMode === 'register' ? 'Crear mi cuenta' : 'Enviar enlace de recuperación'}<Icon name="arrow" size={17} /></>}
               </button>
             </form>
             {authMode === 'login' && (
@@ -3676,7 +3678,7 @@ function Storefront() {
               />
               <div>
                 <span>¡Hola{customerProfile.name || user.displayName ? ',' : ''}</span>
-                <h3>{customerProfile.name || user.displayName || user.email?.split('@')[0] || 'qué lindo verte'}</h3>
+                <h3>{customerProfile.name || user.displayName || user.email?.split('@')[0] || 'Mi cuenta'}</h3>
                 <p>{user.email}</p>
               </div>
             </div>
@@ -3737,10 +3739,10 @@ function Storefront() {
                 </button>
               </div>
             )}
-            {storeLoading && <p className="account-sync-status"><span className="sync-indicator" aria-hidden="true" />Estamos sincronizando tus favoritos y tu bolso…</p>}
+            {storeLoading && <p className="account-sync-status"><span className="sync-indicator" aria-hidden="true" />Estamos sincronizando tus favoritos y tu carrito…</p>}
             <div className="account-shortcuts">
               <button onClick={() => { setAccountOpen(false); setCartOpen(true) }}>
-                <Icon name="bag" size={19} /><span><strong>Mi bolso</strong><small>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</small></span><Icon name="arrow" size={16} />
+                <Icon name="bag" size={19} /><span><strong>Mi carrito</strong><small>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</small></span><Icon name="arrow" size={16} />
               </button>
               <div className="account-favorite-count">
                 <Icon name="heart" size={19} /><span><strong>Mis favoritos</strong><small>{favoriteProducts.length} {favoriteProducts.length === 1 ? 'pieza guardada' : 'piezas guardadas'}</small></span>
@@ -4478,7 +4480,10 @@ function Storefront() {
       {cartOpen && (
         <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false) }}>
           <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
-            <div className="drawer-heading"><div><span className="eyebrow section-eyebrow">TU SELECCIÓN</span><h2 id="cart-title">Tu bolso <span>({cartCount})</span></h2></div><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Cerrar bolso"><Icon name="close" /></button></div>
+            <div className="drawer-heading">
+              <div><span className="eyebrow section-eyebrow">TU SELECCIÓN</span><h2 id="cart-title">Carrito <span>({cartCount})</span></h2></div>
+              <button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Cerrar carrito"><Icon name="close" /></button>
+            </div>
             {cartItems.length ? (
               <>
                 <div className="cart-list">{cartItems.map(({ product, quantity }) => (
@@ -4497,7 +4502,7 @@ function Storefront() {
                 </div>
               </>
             ) : (
-              <div className="empty-cart"><span><Icon name="bag" size={30} /></span><h3>Tu bolso está esperando</h3><p>Hay muchos detalles lindos para descubrir.</p><button className="button button-dark" onClick={() => { setCartOpen(false); document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' }) }}>Explorar productos <Icon name="arrow" size={17} /></button></div>
+              <div className="empty-cart"><span><Icon name="bag" size={30} /></span><h3>Tu carrito está vacío</h3><p>Explorá el catálogo y agregá los productos que quieras comprar.</p><button className="button button-dark" onClick={() => { setCartOpen(false); document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' }) }}>Explorar productos <Icon name="arrow" size={17} /></button></div>
             )}
           </aside>
         </div>
@@ -4519,7 +4524,7 @@ function Storefront() {
             </button>
             <span className="shopping-guide-mark" aria-hidden="true"><Icon name="sparkles" size={21} /></span>
             <span className="eyebrow section-eyebrow">GUÍA PARA CLIENTES</span>
-            <h2 id="shopping-guide-title">Todo lo que podés hacer en Lúmina</h2>
+            <h2 id="shopping-guide-title">Cómo comprar en Lúmina</h2>
             <p className="shopping-guide-intro" id="shopping-guide-description">
               Recorré estos nueve pasos para conocer la tienda, tu cuenta, las compras y cómo seguir cada pedido.
             </p>
@@ -4541,8 +4546,8 @@ function Storefront() {
               <li>
                 <span className="shopping-guide-step-number">03</span>
                 <div>
-                  <h3>Prepará tu bolso</h3>
-                  <p>Agregá productos y cambiá las cantidades desde la tienda o el bolso. El límite es de 20 unidades por producto y nunca puede superar el stock disponible. Antes de continuar, revisá el subtotal y el costo de envío estimado; el total definitivo se valida en el checkout.</p>
+                  <h3>Armá tu carrito</h3>
+                  <p>Agregá productos y cambiá las cantidades desde la tienda o el carrito. El límite es de 20 unidades por producto y nunca puede superar el stock disponible. Antes de continuar, revisá el subtotal y el costo de envío estimado; el total definitivo se valida en el checkout.</p>
                 </div>
               </li>
               <li>
@@ -4584,7 +4589,7 @@ function Storefront() {
                 <span className="shopping-guide-step-number">09</span>
                 <div>
                   <h3>Personalizá tu experiencia</h3>
-                  <p>Usá el control del encabezado para cambiar entre tema claro y oscuro. Si iniciás sesión, el bolso y los favoritos se sincronizan con tu cuenta; al salir, tu sesión se cierra desde “Mi cuenta”.</p>
+                  <p>Usá el control del encabezado para cambiar entre tema claro y oscuro. Si iniciás sesión, el carrito y los favoritos se sincronizan con tu cuenta; al salir, tu sesión se cierra desde “Mi cuenta”.</p>
                 </div>
               </li>
             </ol>

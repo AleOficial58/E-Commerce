@@ -249,7 +249,7 @@ export function AuthActionPage({
       </section>
 
       <footer className="auth-action-footer">
-        <span>Hecho para brillar <b>✳</b></span>
+        <span>Gestión segura de cuenta <b>✳</b></span>
       </footer>
     </main>
   )

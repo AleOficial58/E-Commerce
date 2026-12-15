@@ -10,6 +10,7 @@ import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth, type DecodedIdToken, type UserRecord } from 'firebase-admin/auth'
 import { FieldPath, FieldValue, Timestamp, getFirestore, type DocumentReference } from 'firebase-admin/firestore'
 import { MAX_ORDER_QUANTITY, products as demoProducts } from '../src/data/products.js'
+import { calculateShippingCost } from '../src/lib/shipping.js'
 import { getSalesReport, SalesReportError } from './salesReporting.js'
 import { isTestAccountPayment, paymentMatchesMode } from './paymentMode.js'
 import {
@@ -1486,7 +1487,7 @@ app.post(
           return { ...product, quantity, lineTotal: product.price * quantity }
         })
         const subtotal = lineItems.reduce((total, item) => total + item.lineTotal, 0)
-        const shippingCost = subtotal >= 45000 ? 0 : 3500
+        const shippingCost = calculateShippingCost(subtotal)
         const total = subtotal + shippingCost
         const expiresAt = new Date(Date.now() + 30 * 60 * 1000)
 

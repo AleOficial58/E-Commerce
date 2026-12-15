@@ -1,6 +1,83 @@
 # Lúmina
 
-Primera base de una tienda de accesorios, bijouterie y complementos. El proyecto usa React + TypeScript + Vite y Firebase Authentication/Firestore como backend administrado.
+Lúmina es una tienda digital monovendedor de accesorios y complementos. La aplicación combina un storefront React/TypeScript, una API Express y Firebase; los pagos se procesan con Mercado Pago Checkout Pro. El checkout está documentado y configurado para **sandbox**: antes de vender en producción hace falta completar la revisión operativa y legal indicada abajo.
+
+## Guía rápida para desarrolladores
+
+### Empezar en local
+
+Requisitos: Node.js `22.12.0` (versión fijada en [`.node-version`](./.node-version)) y npm.
+
+```powershell
+Copy-Item .env.example .env.local
+Copy-Item .env.server.example .env.server
+npm.cmd ci
+npm.cmd run dev:full
+```
+
+En PowerShell, `npm.cmd` evita el bloqueo de `npm.ps1` cuando la política de ejecución de scripts está restringida. En CMD, macOS o Linux se puede usar `npm` normalmente. Editá los dos archivos `.env*` con valores locales; nunca agregues credenciales reales a Git.
+
+`npm run dev:full` levanta Vite y Express. `npm run dev` inicia solamente el frontend: catálogo y pantallas pueden verse, pero las operaciones `/api` que requieren el servidor no van a funcionar.
+
+### Mapa del proyecto
+
+```text
+E-Commerce/
+├── public/                 Recursos estáticos y tema inicial
+├── server/                 API Express, email, entorno y lógica de reportes/pagos
+├── src/
+│   ├── assets/             Recursos locales de la interfaz
+│   ├── components/         Pantallas y componentes independientes
+│   ├── data/               Catálogo de demostración
+│   ├── lib/                Firebase, APIs cliente y lógica compartida
+│   ├── styles/             Sistema visual transversal
+│   ├── App.tsx             Composición de la tienda, rutas y flujos principales
+│   ├── App.css             Layouts y estilos históricos por componente
+│   └── index.css           Reset, tokens base y estilos globales
+├── tests/                  Pruebas unitarias de lógica de negocio
+├── .github/workflows/      Validación automática de CI
+├── firestore.rules         Reglas de acceso de Firestore
+├── firestore.indexes.json  Índices requeridos por consultas
+├── firebase.json           Configuración de Firebase CLI
+├── render.yaml             Servicio y comandos de despliegue en Render
+├── vite.config.ts          Configuración Vite y proxy local de /api
+├── package.json            Scripts y dependencias
+└── README.md               Guía funcional y operativa
+```
+
+### Dónde buscar cada función
+
+| Necesidad | Archivos de entrada |
+| --- | --- |
+| Cambiar storefront, navegación, catálogo, carrito o diálogos | [`src/App.tsx`](./src/App.tsx) |
+| Ajustar el lenguaje visual completo, modos claro/oscuro y responsive | [`src/styles/design-system.css`](./src/styles/design-system.css), [`src/index.css`](./src/index.css) |
+| Cambiar el layout de un componente existente | [`src/App.css`](./src/App.css) o el CSS junto al componente |
+| Modificar fichas y catálogo de ejemplo | [`src/data/products.ts`](./src/data/products.ts), [`src/App.tsx`](./src/App.tsx) |
+| Cambiar acceso a Firebase, pagos, pedidos o productos desde el navegador | [`src/lib/`](./src/lib/) |
+| Agregar o modificar rutas de API y validaciones del servidor | [`server/index.ts`](./server/index.ts) |
+| Configurar Firebase Admin, emails o modo de pagos | [`server/env.ts`](./server/env.ts), [`server/email.ts`](./server/email.ts), [`server/paymentMode.ts`](./server/paymentMode.ts) |
+| Cambiar reglas o consultas Firestore | [`firestore.rules`](./firestore.rules), [`firestore.indexes.json`](./firestore.indexes.json) |
+| Añadir pruebas | [`tests/`](./tests/) |
+| Configurar build, variables y arranque de Render | [`render.yaml`](./render.yaml) |
+
+Componentes de pantalla importantes: `AuthActionPage` gestiona verificación y recuperación; `CustomerOrdersPage`, `OrderStatusPage` y `OrderMessages` cubren compras y seguimiento; `NotificationCenter` muestra avisos; `AdminSalesReport` presenta métricas administrativas. La aplicación todavía centraliza composición y estado en `App.tsx`; conviene extraer nuevos dominios en componentes/lib dedicados sin duplicar esa lógica.
+
+### Identidad visual y sistema de diseño
+
+La interfaz usa una paleta editorial de verde profundo, marfil y latón, con Manrope para títulos y DM Sans para texto. Los tokens base y los temas claro/oscuro viven en [`src/index.css`](./src/index.css); [`src/styles/design-system.css`](./src/styles/design-system.css) se carga después de los estilos de componentes para unificar controles, tarjetas, diálogos y pantallas. Los estilos particulares que todavía no se migraron permanecen en `src/App.css` o junto a cada componente.
+
+[`public/theme-init.js`](./public/theme-init.js) aplica el tema guardado o la preferencia del sistema antes de montar React; [`src/lib/theme.tsx`](./src/lib/theme.tsx) mantiene la preferencia durante el uso. El `favicon.svg` y los metadatos de `index.html` comparten la identidad de marca.
+
+### Rutas de la aplicación
+
+| Ruta | Pantalla |
+| --- | --- |
+| `/` | Tienda y catálogo |
+| `/producto/:id` | Ficha del producto |
+| `/admin` | Administración protegida por Firebase y rol Admin |
+| `/auth/action` | Verificación de email y recuperación de contraseña |
+
+Las compras y el seguimiento se abren desde **Mi cuenta → Mis compras**. No son un marketplace: el catálogo y las operaciones corresponden a un único vendedor.
 
 ## Sistema y arquitectura
 
@@ -14,7 +91,7 @@ La solución combina una aplicación React con una API Express pequeña. La API 
 Cliente o administrador
   ├─ React + TypeScript (Vite)
   │    ├─ Firebase Authentication ── inicio de sesión e identidad
-  │    ├─ Firestore del navegador ── perfil, catálogo público, favoritos y bolso
+  │    ├─ Firestore del navegador ── perfil, catálogo público, favoritos y carrito
   │    └─ API Express (/api) ─────── operaciones protegidas y validación de negocio
   │                                  ├─ Firebase Admin ── pedidos, permisos e inventario
   │                                  ├─ Mercado Pago ──── checkout, conciliación y reembolsos
@@ -29,8 +106,9 @@ La aplicación obtiene un ID token de Firebase y lo envía como `Authorization: 
 
 | Módulo | Responsabilidad | Archivos principales | Dependencias y flujo |
 | --- | --- | --- | --- |
-| Tienda y catálogo | Navegación, búsqueda, fichas, categorías, bolso y favoritos. | [`src/App.tsx`](./src/App.tsx), [`src/data/products.ts`](./src/data/products.ts), [`src/lib/userStore.ts`](./src/lib/userStore.ts) | React consume el catálogo público de Firestore y los productos de demostración; perfiles, bolso y favoritos se persisten en Firestore o localmente para visitantes. |
+| Tienda y catálogo | Navegación, búsqueda, fichas, categorías, carrito y favoritos. | [`src/App.tsx`](./src/App.tsx), [`src/data/products.ts`](./src/data/products.ts), [`src/lib/userStore.ts`](./src/lib/userStore.ts) | React consume el catálogo público de Firestore y los productos de demostración; perfiles, carrito y favoritos se persisten en Firestore o localmente para visitantes. |
 | Identidad y permisos | Sesión, recuperación/verificación de email y rol Admin. | [`src/lib/firebase.ts`](./src/lib/firebase.ts), [`src/lib/emailApi.ts`](./src/lib/emailApi.ts), [`server/index.ts`](./server/index.ts), [`server/email.ts`](./server/email.ts) | Firebase Authentication entrega identidad; Express verifica el ID token y resuelve `admins/{uid}` antes de acciones administrativas. |
+| Envío | Estimación compartida entre tienda y API. | [`src/lib/shipping.ts`](./src/lib/shipping.ts), [`src/App.tsx`](./src/App.tsx), [`server/index.ts`](./server/index.ts) | El envío estándar cuesta ARS 3.500 y queda sin cargo desde ARS 45.000; el servidor calcula el importe definitivo. |
 | Checkout, pagos e inventario | Validación de precios/stock, reserva temporal, orden, confirmación y gestión de reembolsos. | [`src/lib/commerceApi.ts`](./src/lib/commerceApi.ts), [`server/index.ts`](./server/index.ts), [`firestore.rules`](./firestore.rules) | React envía cantidades y dirección; Express consulta catálogo y Firestore, reserva stock transaccionalmente y crea preferencia en Mercado Pago. El webhook firmado y la conciliación confirman el pago y actualizan el pedido. |
 | Compras y seguimiento | Historial propio, detalle, mensajes y estados de entrega. | [`src/components/CustomerOrdersPage.tsx`](./src/components/CustomerOrdersPage.tsx), [`src/components/OrderStatusPage.tsx`](./src/components/OrderStatusPage.tsx), [`src/components/OrderMessages.tsx`](./src/components/OrderMessages.tsx) | El cliente consulta solo sus pedidos a través de la API; Administración guarda estados y estimaciones y ambos lados intercambian mensajes ligados al pedido. |
 | Administración de catálogo y opiniones | Publicación, stock, fotos, moderación y gestión de accesos. | [`src/App.tsx`](./src/App.tsx), [`src/lib/adminProductApi.ts`](./src/lib/adminProductApi.ts), [`src/lib/reviewsApi.ts`](./src/lib/reviewsApi.ts), [`server/index.ts`](./server/index.ts) | La API protege cargas, moderación y permisos; Firestore almacena las publicaciones y opiniones, Cloudinary guarda sus assets privados. |
@@ -39,13 +117,13 @@ La aplicación obtiene un ID token de Firebase y lo envía como `Authorization: 
 
 ### Flujos funcionales
 
-**Venta:** el cliente arma el bolso y completa dirección → la API vuelve a consultar precios y stock confiables → una transacción reserva inventario por 30 minutos y crea un pedido `pending` → la API crea la preferencia de Checkout Pro → Mercado Pago notifica el resultado firmado → el servidor vuelve a consultar Mercado Pago, valida pedido, importe, moneda y modo → acredita o registra el resultado y actualiza stock/estado → el cliente consulta el detalle y el seguimiento. Si la reserva vence o el pago falla, el stock retenido se libera. Si el cliente pide cancelar después de acreditarse el pago, el pedido queda bloqueado para despacho y aparece en la cola administrativa; el equipo procesa la devolución manualmente en Mercado Pago y luego la verifica desde Lúmina. Solo el estado `refunded` informado por Mercado Pago cierra la solicitud y restituye stock.
+**Venta:** el cliente arma el carrito y completa dirección → la API vuelve a consultar precios y stock confiables → una transacción reserva inventario por 30 minutos y crea un pedido `pending` → la API crea la preferencia de Checkout Pro → Mercado Pago notifica el resultado firmado → el servidor vuelve a consultar Mercado Pago, valida pedido, importe, moneda y modo → acredita o registra el resultado y actualiza stock/estado → el cliente consulta el detalle y el seguimiento. El costo de envío lo calcula la función compartida `src/lib/shipping.ts` tanto para la estimación del carrito como para el total confiable del servidor. Si la reserva vence o el pago falla, el stock retenido se libera. Si el cliente pide cancelar después de acreditarse el pago, el pedido queda bloqueado para despacho y aparece en la cola administrativa; el equipo procesa la devolución manualmente en Mercado Pago y luego la verifica desde Lúmina. Solo el estado `refunded` informado por Mercado Pago cierra la solicitud y restituye stock.
 
 Al regresar de Mercado Pago, la página presenta primero la confirmación celebratoria, el resumen del importe y el comprobante no fiscal; omite la línea de progreso, dirección y chat para no mezclar la confirmación con el seguimiento. El botón **Seguir mi pedido** abre directamente el detalle completo, que mantiene el seguimiento, la estimación, la información de entrega y el chat.
 
 **Usuarios y autenticación:** Firebase Authentication administra registro, sesión, verificación y recuperación. Los perfiles se guardan en `users/{uid}`; cada persona lee y actualiza solo su propio perfil. Las acciones privadas reciben un ID token y la API verifica el UID. El rol se almacena en `admins/{uid}` y se comprueba en el servidor y en las reglas; `ADMIN_EMAILS` sirve para bootstrap, no reemplaza la verificación del rol.
 
-**Productos, clientes e inventario:** el catálogo inicial de demostración está en código y las publicaciones del Admin se guardan en `products/{productId}`. El Admin gestiona precio, stock, visibilidad, galería y atributos. Los clientes guardan bolso/favoritos bajo sus documentos de usuario (o localmente mientras son visitantes). El stock se reserva/descuenta desde el servidor y no debe modificarse desde el navegador. Los pedidos conservan una instantánea de los artículos comprados y la dirección para no depender de cambios posteriores del catálogo.
+**Productos, clientes e inventario:** el catálogo inicial de demostración está en código y las publicaciones del Admin se guardan en `products/{productId}`. El Admin gestiona precio, stock, visibilidad, galería y atributos. Los clientes guardan carrito/favoritos bajo sus documentos de usuario (o localmente mientras son visitantes). El stock se reserva/descuenta desde el servidor y no debe modificarse desde el navegador. Los pedidos conservan una instantánea de los artículos comprados y la dirección para no depender de cambios posteriores del catálogo.
 
 **Reportes:** el filtro incluye ambas fechas seleccionadas (calendario de Argentina), permite hasta 366 días y consulta todas las páginas del rango, no los 50 pedidos del panel operativo. Ventas brutas suman pedidos aprobados y reembolsados; el reembolso completo se resta para calcular ventas netas. Pendientes se muestran aparte y no se suman como ingresos. Los productos y las unidades se cuentan en pedidos actualmente aprobados. Un pedido reembolsado se atribuye al período de creación original; por ello este informe describe el estado actual de los pedidos del período, no un libro contable por fecha de liquidación.
 
@@ -62,7 +140,7 @@ En Administración, la configuración de envío solo está disponible para pedid
 | Colección/documento | Contenido y relación |
 | --- | --- |
 | `users/{uid}` | Perfil y datos de contacto/domicilio del usuario autenticado. |
-| `users/{uid}/favorites/{productId}` / `cart/{productId}` | Favoritos y bolso privados por cuenta; los visitantes usan almacenamiento local. |
+| `users/{uid}/favorites/{productId}` / `cart/{productId}` | Favoritos y carrito privados por cuenta; los visitantes usan almacenamiento local. |
 | `admins/{uid}` | `active` define el permiso administrativo; el servidor es el único escritor confiable. |
 | `products/{productId}` | Publicación, imágenes HTTPS, atributos, precio, disponibilidad y stock. |
 | `categories/{categoryId}` | Categorías dinámicas administrables, referenciadas por productos. |
@@ -76,7 +154,7 @@ Firestore también contiene documentos auxiliares de revisión/moderación de ar
 
 | Actor | Puede hacer |
 | --- | --- |
-| Visitante | Explorar el catálogo, administrar bolso/favoritos locales e iniciar autenticación. |
+| Visitante | Explorar el catálogo, administrar carrito/favoritos locales e iniciar autenticación. |
 | Cliente autenticado | Gestionar sus datos y compras, pagar, consultar seguimiento, comunicarse sobre su pedido y opinar sobre compras verificadas. |
 | Administrador activo | Gestionar catálogo/categorías, pedidos/envíos, opiniones/archivos, accesos y reportes históricos. La API valida su sesión y rol. |
 
@@ -101,7 +179,7 @@ Todas las rutas están implementadas en [`server/index.ts`](./server/index.ts); 
 | `/api/admin/orders`, `/api/admin/orders/:orderId` | `GET`/`PATCH`: listar últimos 50 pedidos operativos y actualizar estado/envío. |
 | `/api/admin/sales-report` | `GET`: informe de ventas completo de un rango; acepta `from=YYYY-MM-DD` y `to=YYYY-MM-DD`. |
 
-Categorías y parte del perfil, bolso y favoritos se gestionan directamente desde Firestore con las reglas de seguridad, por eso no tienen una ruta Express dedicada. Los contratos de pedidos/pagos están en [`src/lib/commerceApi.ts`](./src/lib/commerceApi.ts).
+Categorías y parte del perfil, carrito y favoritos se gestionan directamente desde Firestore con las reglas de seguridad, por eso no tienen una ruta Express dedicada. Los contratos de pedidos/pagos están en [`src/lib/commerceApi.ts`](./src/lib/commerceApi.ts).
 
 ### Configuración y variables de entorno
 
@@ -118,17 +196,19 @@ Categorías y parte del perfil, bolso y favoritos se gestionan directamente desd
 
 ## Requisitos
 
-- Node.js 20.19+ o 22.12+
+- Node.js `22.12.0`, fijado en [`.node-version`](./.node-version) y compatible con CI/Render
 - Un proyecto de Firebase para habilitar registro e inicio de sesión
 
 ## Ejecutar localmente
 
 ```powershell
-npm install
-npm run dev:full
+Copy-Item .env.example .env.local
+Copy-Item .env.server.example .env.server
+npm.cmd ci
+npm.cmd run dev:full
 ```
 
-Antes de iniciar la aplicación, creá `.env.local` y `.env.server` en la raíz del proyecto. Completá `.env.local` con los valores de configuración de una aplicación web de Firebase y `.env.server` con las variables backend indicadas más abajo. No subas esos archivos al repositorio.
+Completá `.env.local` con la configuración de una aplicación web Firebase. En `.env.server`, agregá las variables backend y, para Firebase Admin, la ruta a `secrets/lumina-service-account.json`. Los archivos reales `.env.local`, `.env.server` y `secrets/` están excluidos de Git; solo se versionan las plantillas sin credenciales.
 
 Las reseñas verificadas admiten puntuación, comentario y fotos/videos moderados. Los adjuntos usan Cloudinary Free; no se usa Firebase Storage ni Dropbox. La aplicación admite hasta 4 imágenes JPEG/PNG/WebP (8 MiB cada una) y un video MP4 (25 MiB) por opinión. La opinión de texto se guarda independientemente: si Cloudinary no está configurado o agotó la cuota, se informa el error específico de los archivos sin ocultar que el texto sí se guardó.
 
@@ -196,7 +276,7 @@ Para revisar el diseño localmente sin enviar correos ni cambiar contraseñas, a
 
 - Catálogo de 40 productos de ejemplo en `src/data/products.ts`, con búsqueda, filtros, carrusel principal, vitrinas horizontales de ofertas y recomendaciones por categorías favoritas.
 - Avisos rotativos en la franja superior, y bloqueo del desplazamiento del fondo mientras haya un diálogo abierto.
-- Favoritos persistidos en el navegador y bolso de compra con cantidades.
+- Favoritos persistidos en el navegador y carrito de compra con cantidades.
 - Registro e inicio de sesión con Firebase Authentication.
 - Envío y reenvío de verificación de email, comprobación del estado y recuperación de contraseña.
 - Correos transaccionales de verificación/restablecimiento con diseño Lúmina, enviados desde la API con Firebase Admin y SMTP.
@@ -209,12 +289,12 @@ Para revisar el diseño localmente sin enviar correos ni cambiar contraseñas, a
 - Microinteracciones y animaciones suaves para navegación, tarjetas, avisos, diálogos y paneles, respetando la preferencia de movimiento reducido del sistema.
 - Opiniones verificadas con adjuntos en Cloudinary Free: hasta 4 fotos JPEG/PNG/WebP (8 MiB cada una) y un video MP4 (25 MiB), siempre privados hasta su aprobación manual. Los límites de crédito mensual de Cloudinary aplican además de los límites por archivo.
 - Panel de administración protegido e independiente en `/admin`, con operaciones de pedidos, catálogo, opiniones, gestión de accesos y preferencias de accesibilidad (escala de texto, alto contraste, movimiento reducido, foco visible y densidad de contenido). Las preferencias se guardan por navegador.
-- Favoritos y bolso sincronizados en subcolecciones del usuario autenticado:
+- Favoritos y carrito sincronizados en subcolecciones del usuario autenticado:
   - `users/{userId}/favorites/{productId}`
   - `users/{userId}/cart/{productId}`
-- Para visitantes, favoritos y bolso se guardan en el navegador. Al iniciar sesión se combinan con los datos de la cuenta.
+- Para visitantes, favoritos y carrito se guardan en el navegador. Al iniciar sesión se combinan con los datos de la cuenta.
 - Diseño adaptable a escritorio y móvil.
-- Guía interactiva para clientes, accesible desde la tienda y el pie de página: explica catálogo, favoritos, bolso, cuenta, pago, notificaciones, seguimiento, cancelaciones, opiniones y comprobantes.
+- Guía interactiva para clientes, accesible desde la tienda y el pie de página: explica catálogo, favoritos, carrito, cuenta, pago, notificaciones, seguimiento, cancelaciones, opiniones y comprobantes.
 
 ## Dependencias externas e inventario técnico
 
@@ -234,7 +314,7 @@ El sistema se integra con **4 grupos de APIs externas** y usa **7 plataformas/pr
 
 Las alertas y los sonidos de interfaz se generan en el navegador mediante Web Audio, el tema y las notificaciones se guardan en `localStorage`, y los avatares se generan como SVG local. Estas funciones no dependen de servicios de audio, notificaciones push, hosting de avatar ni cargas de perfil en Firebase Storage. Las actualizaciones de compra se consultan periódicamente con la página abierta; no hay FCM/Web Push ni un canal en tiempo real. El checkout usa Mercado Pago; no se procesa información de tarjetas directamente en Lúmina.
 
-El catálogo inicial de demostración está en `src/data/products.ts`; las publicaciones creadas desde Admin se guardan en Firestore y se combinan con ese catálogo. Las imágenes de producto son URLs públicas HTTPS. Los cambios de favoritos, bolso, perfil, pedidos y publicaciones requieren las reglas de Firestore publicadas desde `firestore.rules`.
+El catálogo inicial de demostración está en `src/data/products.ts`; las publicaciones creadas desde Admin se guardan en Firestore y se combinan con ese catálogo. Las imágenes de producto son URLs públicas HTTPS. Los cambios de favoritos, carrito, perfil, pedidos y publicaciones requieren las reglas de Firestore publicadas desde `firestore.rules`.
 
 Las opiniones se guardan en `productReviews` y sus promedios en `productReviewSummaries`. Los clientes solo pueden leerlas; la API valida la sesión, el email verificado y el registro privado `verifiedPurchases` creado al acreditar un pago antes de aceptar o editar una opinión. Desde Admin se pueden revisar y eliminar opiniones publicadas; al eliminarlas se actualizan los promedios y también se quitan sus adjuntos de Cloudinary. Las reseñas contienen puntuación y comentario de texto; no dependen de almacenamiento de archivos.
 
@@ -283,7 +363,7 @@ Los permisos de bootstrap configurados en `ADMIN_EMAILS` se asignan automáticam
 
 Los productos nuevos se publican desde el panel con nombre, categoría, descripción de hasta 5000 caracteres, precio, stock y entre 5 y 8 fotos HTTPS distintas; las imágenes seleccionadas desde el dispositivo se cargan a Cloudinary. El panel también permite agregar hasta 30 características y 30 especificaciones por producto como pares independientes de nombre/valor, para adaptarse a cada categoría. La página muestra únicamente estos datos cuando fueron cargados; no inventa garantías, devoluciones, factura, cantidades vendidas, etiquetas de ventas ni beneficios.
 
-La compra desde la ficha agrega la cantidad seleccionada al bolso y respeta el stock que conoce el catálogo. La API de checkout sigue siendo la validación final de precios y disponibilidad. Las opciones de cuotas dependen de la respuesta de Mercado Pago para cada compra y no se prometen antes del checkout. Como la tienda aún maneja un único vendedor, la ficha identifica a Lúmina y no simula ofertas de otros comercios ni un catálogo de minoristas.
+La compra desde la ficha agrega la cantidad seleccionada al carrito y respeta el stock que conoce el catálogo. La API de checkout sigue siendo la validación final de precios y disponibilidad. Las opciones de cuotas dependen de la respuesta de Mercado Pago para cada compra y no se prometen antes del checkout. Como la tienda aún maneja un único vendedor, la ficha identifica a Lúmina y no simula ofertas de otros comercios ni un catálogo de minoristas.
 
 Las reseñas de la ficha admiten puntuación y comentarios de compradores verificados. Pueden incluir fotos y un video de Cloudinary que requieren moderación antes de publicarse. Tampoco se incluyen preguntas públicas/respuestas del vendedor en esta etapa.
 
@@ -313,17 +393,17 @@ En desarrollo local se mantiene el proxy `/api` de Vite; `npm run dev:full` inic
 GitHub Actions ejecuta automáticamente la auditoría de dependencias, lint, build, verificación de tipos de la API y pruebas en cada pull request y push a `master`, usando Node.js 22. No requiere secretos porque las comprobaciones no conectan con proveedores externos. Dependabot propone semanalmente actualizaciones de paquetes npm y GitHub Actions; cada PR queda sujeto a estas mismas comprobaciones antes de poder integrarse.
 
 ```powershell
-npm install
-npm run dev
-npm run dev:api
-npm run dev:full
-npm run lint
-npm run build
-npm run typecheck:api
-npm test
+npm.cmd ci
+npm.cmd run dev
+npm.cmd run dev:api
+npm.cmd run dev:full
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run typecheck:api
+npm.cmd test
 ```
 
-`npm test` ejecuta pruebas unitarias de lógica de negocio (modo de pago, etiquetas de estado, fechas de entrega, reportes y constancias PDF) con `node:test` y `tsx`. El proyecto aún no tiene pruebas de integración contra las reglas de Firestore, endpoints de la API, Mercado Pago, Cloudinary o email; esas integraciones requieren emuladores, entornos de prueba y credenciales aisladas.
+En PowerShell, usá `npm.cmd` para evitar que la política de ejecución bloquee `npm.ps1`; en CMD, macOS o Linux podés usar `npm`. `npm test` ejecuta pruebas unitarias de lógica de negocio (envío, modo de pago, etiquetas de estado, fechas de entrega, reportes y constancias PDF) con `node:test` y `tsx`. El proyecto aún no tiene pruebas de integración contra las reglas de Firestore, endpoints de la API, Mercado Pago, Cloudinary o email; esas integraciones requieren emuladores, entornos de prueba y credenciales aisladas.
 
 ## Despliegue y puntos pendientes
 
