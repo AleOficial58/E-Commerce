@@ -7509,7 +7509,6 @@ html[data-theme='dark'] .storefront-enter {
   background: var(--cream);
 }
 
-html[data-theme='dark'] .storefront-enter > section:not(.hero):not(.inspiration):not(.newsletter),
 html[data-theme='dark'] .site-header,
 html[data-theme='dark'] .account-drawer,
 html[data-theme='dark'] .cart-drawer,
