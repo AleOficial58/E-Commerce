@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getProductDiscountPercentage } from '../src/data/products.ts'
+import {
+  getProductDiscountPercentage,
+  isValidProductDocumentId,
+} from '../src/data/products.ts'
 
 test('calculates a rounded discount percentage for a valid offer', () => {
   assert.equal(getProductDiscountPercentage({ price: 800, originalPrice: 1000 }), 20)
@@ -11,4 +14,17 @@ test('does not report a discount without a higher original price', () => {
   assert.equal(getProductDiscountPercentage({ price: 800 }), null)
   assert.equal(getProductDiscountPercentage({ price: 800, originalPrice: 800 }), null)
   assert.equal(getProductDiscountPercentage({ price: 900, originalPrice: 800 }), null)
+})
+
+test('accepts existing Firestore product IDs containing display-name characters', () => {
+  assert.equal(isValidProductDocumentId('Aros Luna Dorados'), true)
+  assert.equal(isValidProductDocumentId('Collar Sol & Mar'), true)
+  assert.equal(isValidProductDocumentId('Anillo de plata'), true)
+  assert.equal(isValidProductDocumentId('Pulsera corazón'), true)
+})
+
+test('rejects product IDs that cannot safely identify a Firestore document', () => {
+  for (const id of ['', '.', '..', '__name__', 'a/b', 'a\\b', 'a\nb', 'x'.repeat(81)]) {
+    assert.equal(isValidProductDocumentId(id), false, `Expected ${JSON.stringify(id)} to be rejected`)
+  }
 })

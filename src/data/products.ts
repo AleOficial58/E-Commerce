@@ -5,6 +5,33 @@ export type ProductAttribute = {
 
 export const MAX_ORDER_QUANTITY = 20
 
+export function isValidProductDocumentId(value: unknown): value is string {
+  if (
+    typeof value !== 'string' ||
+    value.length === 0 ||
+    value.length > 80 ||
+    value === '.' ||
+    value === '..' ||
+    /^__.*__$/.test(value)
+  ) {
+    return false
+  }
+
+  for (let index = 0; index < value.length; index += 1) {
+    const characterCode = value.charCodeAt(index)
+    if (
+      characterCode === 47 ||
+      characterCode === 92 ||
+      characterCode <= 31 ||
+      characterCode === 127
+    ) {
+      return false
+    }
+  }
+
+  return true
+}
+
 export type Product = {
   id: string
   name: string

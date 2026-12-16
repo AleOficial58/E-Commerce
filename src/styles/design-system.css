@@ -293,6 +293,24 @@ body {
   margin-bottom: 22px;
 }
 
+.storefront-enter .text-link {
+  border-bottom-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.storefront-enter .text-link:hover,
+.storefront-enter .text-link:focus-visible {
+  border-bottom-color: currentColor;
+  color: var(--accent-strong);
+}
+
+.storefront-enter .text-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
 .storefront-enter .category-discovery-card {
   min-height: 116px;
   border: 1px solid color-mix(in srgb, var(--surface-raised) 55%, transparent);

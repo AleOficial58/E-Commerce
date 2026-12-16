@@ -9,7 +9,11 @@ import { resolve } from 'node:path'
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth, type DecodedIdToken, type UserRecord } from 'firebase-admin/auth'
 import { FieldPath, FieldValue, Timestamp, getFirestore, type DocumentReference } from 'firebase-admin/firestore'
-import { MAX_ORDER_QUANTITY, products as demoProducts } from '../src/data/products.js'
+import {
+  isValidProductDocumentId,
+  MAX_ORDER_QUANTITY,
+  products as demoProducts,
+} from '../src/data/products.js'
 import { calculateShippingCost } from '../src/lib/shipping.js'
 import { getSalesReport, SalesReportError } from './salesReporting.js'
 import { isTestAccountPayment, paymentMatchesMode } from './paymentMode.js'
@@ -240,17 +244,24 @@ function readCheckoutRequest(request: Request) {
       !('productId' in item) ||
       !('expectedPrice' in item) ||
       !('quantity' in item) ||
-      typeof item.productId !== 'string' ||
-      !/^[a-z0-9-]{1,80}$/.test(item.productId) ||
+      !isValidProductDocumentId(item.productId)
+    ) {
+      throw new ApiError('El bolso contiene un producto inválido. Actualizá la tienda e intentá de nuevo.', 400)
+    }
+    if (
       typeof item.expectedPrice !== 'number' ||
       !Number.isSafeInteger(item.expectedPrice) ||
-      item.expectedPrice <= 0 ||
-      !Number.isInteger(item.quantity) ||
+      item.expectedPrice <= 0
+    ) {
+      throw new ApiError('El bolso contiene un precio inválido. Actualizá la tienda e intentá de nuevo.', 400)
+    }
+    if (
       typeof item.quantity !== 'number' ||
+      !Number.isSafeInteger(item.quantity) ||
       item.quantity < 1 ||
       item.quantity > MAX_ORDER_QUANTITY
     ) {
-      throw new ApiError('El bolso contiene un precio o una cantidad inválida. Actualizá la tienda e intentá de nuevo.', 400)
+      throw new ApiError('El bolso contiene una cantidad inválida. Actualizá la tienda e intentá de nuevo.', 400)
     }
     return { productId: item.productId, expectedPrice: item.expectedPrice, quantity: item.quantity }
   })
