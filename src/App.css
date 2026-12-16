@@ -12267,9 +12267,9 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 }
 
 .storefront-enter {
-  --store-accent: #9b6670;
-  --store-accent-soft: #f4e9e7;
-  --store-surface: #fffdfb;
+  --store-accent: var(--accent);
+  --store-accent-soft: var(--accent-soft);
+  --store-surface: var(--surface-raised);
   color: var(--ink);
   background: var(--cream);
 }
@@ -12277,14 +12277,14 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 .storefront-enter .announcement {
   min-height: 34px;
   border-bottom: 1px solid var(--line);
-  background: #f3ebe6;
-  color: #5e514d;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 11px;
 }
 
 .storefront-enter .announcement-controls button {
-  border-color: rgb(94 81 77 / 24%);
-  color: inherit;
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent);
 }
 
 .storefront-enter .site-header {
@@ -12352,7 +12352,7 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 .storefront-enter .hero {
   min-height: 0;
   padding: clamp(44px, 6vw, 84px) clamp(24px, 8vw, 124px);
-  background: linear-gradient(125deg, #f5eee8 0%, #fbf8f5 62%, #f8f3ef 100%);
+  background: linear-gradient(115deg, #e8eee8 0%, #f6f7f2 63%, #eef1eb 100%);
 }
 
 .storefront-enter .hero-copy {
@@ -12404,7 +12404,7 @@ html[data-theme='dark'] .admin-main .admin-order-total {
   overflow: hidden;
   border: 0;
   border-radius: 18px;
-  box-shadow: 0 18px 44px rgb(52 39 34 / 10%);
+  box-shadow: 0 18px 44px rgb(25 40 31 / 10%);
 }
 
 .storefront-enter .hero-visual > img {
@@ -12419,7 +12419,7 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 
 .storefront-enter .hero-caption {
   min-height: 56px;
-  background: linear-gradient(transparent, rgb(31 26 24 / 60%));
+  background: linear-gradient(transparent, rgb(17 38 29 / 60%));
   font-size: 10px;
 }
 
@@ -12430,8 +12430,8 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 }
 
 .storefront-enter .button-dark {
-  background: #302825;
-  color: #fffdfb;
+  background: var(--brand-deep);
+  color: var(--cream);
 }
 
 .storefront-enter .button-dark:hover {
@@ -12494,14 +12494,14 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 
 .storefront-enter .category-discovery-card {
   min-height: 110px;
-  border: 1px solid rgb(255 255 255 / 54%);
+  border: 1px solid color-mix(in srgb, var(--surface-raised) 55%, transparent);
   border-radius: 14px;
-  box-shadow: 0 6px 18px rgb(45 34 31 / 8%);
+  box-shadow: 0 6px 18px rgb(25 40 31 / 8%);
 }
 
 .storefront-enter .category-discovery-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgb(45 34 31 / 12%);
+  box-shadow: 0 10px 24px rgb(25 40 31 / 12%);
 }
 
 .storefront-enter .collection {
@@ -12544,7 +12544,7 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 .storefront-enter .sale-filter.active {
   border-color: var(--store-accent);
   background: var(--store-accent);
-  color: #fffdfb;
+  color: #fffefa;
   box-shadow: none;
 }
 
@@ -12558,14 +12558,14 @@ html[data-theme='dark'] .admin-main .admin-order-total {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--store-surface);
-  box-shadow: 0 4px 14px rgb(45 34 31 / 4%);
+  box-shadow: 0 4px 14px rgb(25 40 31 / 4%);
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 
 .storefront-enter .product-card:hover {
   transform: translateY(-2px);
-  border-color: #d9c6c1;
-  box-shadow: 0 10px 24px rgb(45 34 31 / 9%);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 10px 24px rgb(25 40 31 / 9%);
 }
 
 .storefront-enter .product-card .product-image,
@@ -12586,7 +12586,7 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 }
 
 .storefront-enter .inspiration {
-  background: #f2e9e4;
+  background: var(--accent-soft);
 }
 
 .storefront-enter .inspiration-image {
@@ -12604,22 +12604,22 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 
 .storefront-enter .button-outline:hover {
   background: var(--store-accent);
-  color: #fffdfb;
+  color: #fffefa;
 }
 
 .storefront-enter .newsletter {
-  background: #302825;
-  color: #fffdfb;
+  background: #19382d;
+  color: #fffefa;
 }
 
 .storefront-enter .newsletter h2,
 .storefront-enter .newsletter > p,
 .storefront-enter .newsletter small {
-  color: #fffdfb;
+  color: #fffefa;
 }
 
 .storefront-enter .newsletter h2 span {
-  color: #e2b9b8;
+  color: var(--accent-strong);
 }
 
 .storefront-enter .site-footer {
@@ -12655,16 +12655,16 @@ html[data-theme='dark'] .admin-main .admin-order-total {
 }
 
 html[data-theme='dark'] .storefront-enter {
-  --store-accent: #d3a0a6;
-  --store-accent-soft: #3c2d2e;
-  --store-surface: #292321;
+  --store-accent: var(--accent);
+  --store-accent-soft: var(--accent-soft);
+  --store-surface: var(--surface-raised);
   background: var(--cream);
 }
 
 html[data-theme='dark'] .storefront-enter .announcement {
   border-color: var(--line);
-  background: #292321;
-  color: #e5d9d4;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 html[data-theme='dark'] .storefront-enter .site-header {
@@ -12673,7 +12673,7 @@ html[data-theme='dark'] .storefront-enter .site-header {
 }
 
 html[data-theme='dark'] .storefront-enter .hero {
-  background: linear-gradient(125deg, #292220 0%, #1d1918 62%, #241d1c 100%);
+  background: linear-gradient(115deg, #24352b 0%, #151d19 64%, #1d2b23 100%);
 }
 
 html[data-theme='dark'] .storefront-enter .hero-visual {
@@ -12715,7 +12715,7 @@ html[data-theme='dark'] .storefront-enter .category-tab.active,
 html[data-theme='dark'] .storefront-enter .sale-filter.active {
   border-color: var(--store-accent);
   background: var(--store-accent);
-  color: #292321;
+  color: var(--cream);
 }
 
 html[data-theme='dark'] .storefront-enter .product-card {
@@ -12725,20 +12725,20 @@ html[data-theme='dark'] .storefront-enter .product-card {
 }
 
 html[data-theme='dark'] .storefront-enter .product-card:hover {
-  border-color: #73575a;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   box-shadow: 0 10px 24px rgb(0 0 0 / 24%);
 }
 
 html[data-theme='dark'] .storefront-enter .inspiration {
-  background: #292321;
+  background: var(--surface-raised);
 }
 
 html[data-theme='dark'] .storefront-enter .newsletter {
-  background: #2a2220;
+  background: #22372c;
 }
 
 html[data-theme='dark'] .storefront-enter .newsletter h2 span {
-  color: #e3b8bd;
+  color: var(--accent-strong);
 }
 
 html[data-theme='dark'] .storefront-enter .site-footer {
