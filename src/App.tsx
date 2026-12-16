@@ -13,7 +13,13 @@ import {
   requestPasswordResetEmail,
   requestVerificationEmail,
 } from './lib/emailApi'
-import { MAX_ORDER_QUANTITY, products, type Product, type ProductAttribute } from './data/products'
+import {
+  getProductDiscountPercentage,
+  MAX_ORDER_QUANTITY,
+  products,
+  type Product,
+  type ProductAttribute,
+} from './data/products'
 import {
   checkAdminAccess,
   cancelCustomerOrder,
@@ -497,6 +503,7 @@ function ProductDetailPage({
   const [selectedImage, setSelectedImage] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const viewerKey = user?.uid ?? 'guest'
+  const discountPercentage = getProductDiscountPercentage(product)
   const reviewData = reviewResult?.viewerKey === viewerKey ? reviewResult.data : null
   const isLoading = reviewData === null && loadErrorViewerKey !== viewerKey
 
@@ -677,8 +684,13 @@ function ProductDetailPage({
 
             <div className="product-detail-price">
               <strong>{money.format(product.price)}</strong>
-              {product.originalPrice && <del>{money.format(product.originalPrice)}</del>}
-              <span>{product.originalPrice && product.originalPrice > product.price ? 'Precio de oferta' : 'Precio publicado'}</span>
+              {discountPercentage !== null && product.originalPrice && <del>{money.format(product.originalPrice)}</del>}
+              {discountPercentage !== null && (
+                <span className="product-discount" aria-label={`${discountPercentage}% de descuento`}>
+                  -{discountPercentage}%
+                </span>
+              )}
+              <span>{discountPercentage !== null ? 'Precio de oferta' : 'Precio publicado'}</span>
             </div>
             <p className={`product-stock-state ${stock > 0 ? 'is-available' : 'is-unavailable'}`}>
               <span aria-hidden="true" />{maxAvailable > 0
@@ -950,6 +962,8 @@ const ProductCard = memo(function ProductCard({
   onAdd,
   onOpen,
 }: ProductCardProps) {
+  const discountPercentage = getProductDiscountPercentage(product)
+
   return (
     <article className="product-card">
       <div className={`product-image image-${product.imageTone}`}>
@@ -978,7 +992,12 @@ const ProductCard = memo(function ProductCard({
         </button>
         <div className="product-price">
           <strong>{money.format(product.price)}</strong>
-          {product.originalPrice && <del>{money.format(product.originalPrice)}</del>}
+          {discountPercentage !== null && product.originalPrice && <del>{money.format(product.originalPrice)}</del>}
+          {discountPercentage !== null && (
+            <span className="product-discount" aria-label={`${discountPercentage}% de descuento`}>
+              -{discountPercentage}%
+            </span>
+          )}
         </div>
       </div>
     </article>

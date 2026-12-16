@@ -23,6 +23,13 @@ export type Product = {
   active?: boolean
 }
 
+export function getProductDiscountPercentage(
+  product: Pick<Product, 'price' | 'originalPrice'>,
+): number | null {
+  if (!product.originalPrice || product.originalPrice <= product.price) return null
+  return Math.round((1 - product.price / product.originalPrice) * 100)
+}
+
 const featuredProducts: Product[] = [
   {
     id: 'aros-luna',

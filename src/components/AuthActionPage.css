@@ -8,8 +8,8 @@
     max(20px, env(safe-area-inset-bottom))
     max(24px, env(safe-area-inset-left));
   background:
-    radial-gradient(ellipse at 50% 44%, rgb(248 232 231 / 78%), transparent 49%),
-    #fffaf7;
+    radial-gradient(ellipse at 50% 44%, color-mix(in srgb, var(--accent-soft) 78%, transparent), transparent 49%),
+    var(--cream);
 }
 
 .auth-action-header,
@@ -31,13 +31,13 @@
 
 .action-wordmark span {
   margin-left: 3px;
-  color: #e795aa;
+  color: var(--brand-gold);
   font-size: 13px;
   vertical-align: top;
 }
 
 .auth-action-header-actions > span {
-  color: #9f777f;
+  color: var(--muted);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: .15em;
@@ -48,17 +48,18 @@
   align-self: center;
   justify-self: center;
   padding: clamp(30px, 6vw, 54px);
-  border: 1px solid #f0e5e0;
-  background: rgb(255 253 251 / 94%);
-  box-shadow: 0 20px 65px rgb(76 54 60 / 8%);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  background: var(--surface-raised);
+  box-shadow: var(--panel-shadow);
   text-align: center;
 }
 
 .auth-action-preview {
   margin: -12px -12px 23px;
   padding: 9px;
-  background: #fbf0e6;
-  color: #956e53;
+  background: var(--brand-gold-soft);
+  color: var(--brand-gold);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: .12em;
@@ -71,16 +72,16 @@
   place-items: center;
   margin: 0 auto 22px;
   border-radius: 50%;
-  background: #f5e1e2;
-  color: #9c6476;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-family: var(--font-heading);
   font-size: 25px;
   font-weight: 600;
 }
 
 .auth-action-mark.is-error {
-  background: #f6e8df;
-  color: #a36d52;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .auth-action-card > .eyebrow {
@@ -89,7 +90,7 @@
 
 .auth-action-card h1 {
   margin: 12px 0;
-  color: #352d33;
+  color: var(--ink);
   font-family: var(--font-heading);
   font-size: clamp(27px, 6vw, 36px);
   font-weight: 600;
@@ -100,19 +101,19 @@
 .auth-action-description,
 .auth-action-error {
   margin: 0;
-  color: #80767a;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
 .auth-action-description strong {
-  color: #51454b;
+  color: var(--ink);
   font-weight: 600;
 }
 
 .auth-action-error {
-  color: #9c4f5e;
+  color: var(--danger);
 }
 
 .auth-action-button {
@@ -128,7 +129,7 @@
 
 .auth-action-help {
   margin: 16px 0 0;
-  color: #968b8e;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -145,7 +146,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  color: #574a50;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
 }
@@ -154,15 +155,15 @@
   width: 100%;
   min-height: 46px;
   padding: 0 12px;
-  border: 1px solid #e9e1dc;
-  border-radius: 2px;
-  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface-raised);
   color: var(--ink);
   font-size: 16px;
 }
 
 .auth-action-form input::placeholder {
-  color: #a69da0;
+  color: var(--muted);
 }
 
 .auth-action-form .auth-action-error {
@@ -176,13 +177,13 @@
 
 .auth-action-footer {
   justify-content: center;
-  color: #95898c;
+  color: var(--muted);
   font-size: 10px;
 }
 
 .auth-action-footer b {
   margin-left: 4px;
-  color: #d58e9e;
+  color: var(--brand-gold);
 }
 
 @media (max-width: 480px) {
