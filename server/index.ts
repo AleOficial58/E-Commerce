@@ -23,6 +23,7 @@ import {
   paymentMatchesMode,
 } from './paymentMode.js'
 import {
+  hasBeenDispatched,
   isShipmentStageForType,
   isShipmentType,
   shipmentStages,
@@ -1847,7 +1848,8 @@ app.post(
         ]
         if (
           dispatchedStatuses.includes(String(order.status)) ||
-          dispatchedStages.includes(String(order.shipmentStage))
+          dispatchedStages.includes(String(order.shipmentStage)) ||
+          hasBeenDispatched(order.statusHistory)
         ) {
           throw new ApiError('No se puede cancelar porque el pedido ya fue despachado.', 409)
         }
@@ -2022,7 +2024,8 @@ app.get(
           ) &&
             !['shipped', 'delivered', 'cancelled', 'cancellation_refund_pending'].includes(orderData.status) &&
             !['international_transit', 'customs', 'in_argentina', 'local_transit', 'out_for_delivery', 'delivered']
-              .includes(String(orderData.shipmentStage)),
+              .includes(String(orderData.shipmentStage)) &&
+            !hasBeenDispatched(orderData.statusHistory),
           subtotal: orderData.subtotal,
           shippingCost: orderData.shippingCost,
           total: orderData.total,
@@ -3264,18 +3267,10 @@ app.patch(
         ) {
           throw new ApiError('No se puede despachar un pedido que está siendo cancelado o ya fue cancelado.', 409)
         }
-        const latestStatus = latestOrder.get('status')
         if (typeof status === 'string') {
           const nextStatus = hasShipmentUpdate ? updates.status : status
           if (hasShipmentUpdate && nextStatus !== status) {
             throw new ApiError('El estado y la etapa de envío no coinciden.', 400)
-          }
-          const allowedNextStatus =
-            (latestStatus === 'new' && nextStatus === 'preparing') ||
-            (latestStatus === 'preparing' && nextStatus === 'shipped') ||
-            (latestStatus === 'shipped' && nextStatus === 'delivered')
-          if (!allowedNextStatus) {
-            throw new ApiError('El estado del pedido cambió. Actualizá la lista antes de volver a intentarlo.', 409)
           }
           if (!hasShipmentUpdate) {
             const latestShipmentType = latestOrder.get('shipmentType')
@@ -3291,29 +3286,6 @@ app.patch(
             if (historyEvents.length > 1) {
               historyEvents[1] = { status: nextStage, at: Timestamp.now() }
             }
-          }
-        }
-        if (hasShipmentUpdate) {
-          const currentStage = latestOrder.get('shipmentStage')
-          const currentStageIndex = typeof currentStage === 'string'
-            ? shipmentStages.indexOf(currentStage as typeof shipmentStages[number])
-            : -1
-          const previousStage = currentStageIndex >= 0
-            ? currentStageIndex
-            : latestStatus === 'delivered'
-              ? shipmentStages.indexOf('delivered')
-              : latestStatus === 'shipped'
-                ? shipmentStages.indexOf(
-                    latestOrder.get('shipmentType') === 'international'
-                      ? 'international_transit'
-                      : 'local_transit',
-                  )
-                : 0
-          const nextStage = shipmentStages.indexOf(
-            request.body.shipmentStage as typeof shipmentStages[number],
-          )
-          if (nextStage < previousStage) {
-            throw new ApiError('La etapa del envío no puede retroceder. Revisá el seguimiento e intentá de nuevo.', 409)
           }
         }
         if (historyEvents.length > 0) {

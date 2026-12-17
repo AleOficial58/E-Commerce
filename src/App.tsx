@@ -70,7 +70,6 @@ import {
   getShipmentStageOptions,
   isShipmentStageForType,
   normalizeShipmentStageForType,
-  shipmentStages,
 } from './lib/shipment'
 import {
   calculateShippingCost,
@@ -3910,7 +3909,7 @@ function Storefront() {
           message: 'Seguimiento guardado. Los cambios ya están disponibles para el cliente.',
         },
       }))
-      setNotice('Se actualizó el seguimiento y la fecha estimada.')
+      setNotice('Se actualizó el estado y el seguimiento del pedido.')
     } catch (error) {
       console.error('No se pudo actualizar el seguimiento del pedido.', error)
       setAdminShipmentFeedback((current) => ({
@@ -5083,7 +5082,6 @@ function Storefront() {
                     <div className="admin-order-items">{order.items.map((item) => <div key={item.id}><span>{item.quantity} × {item.name}</span><strong>{money.format(item.lineTotal)}</strong></div>)}</div>
                     <div className="admin-order-total"><span>{getPaymentStatusLabel(order.paymentStatus)} · envío {order.shippingCost ? money.format(order.shippingCost) : 'gratis'}</span><strong>{money.format(order.total)}</strong></div>
                     {order.paymentStatus === 'approved' &&
-                      order.status !== 'delivered' &&
                       order.status !== 'cancellation_refund_pending' && (
                       <details className="admin-shipment-editor">
                         <summary>Configurar envío y seguimiento</summary>
@@ -5095,9 +5093,7 @@ function Storefront() {
                               : order.status === 'delivered' ? 'delivered' : 'preparing')
                           const initialStage = normalizeShipmentStageForType(fallbackStage, shipmentType)
                           const shipmentStage = adminShipmentStages[order.id] ?? initialStage
-                          const stageOptions = getShipmentStageOptions(shipmentType).filter(
-                            (option) => shipmentStages.indexOf(option.value) >= shipmentStages.indexOf(shipmentStage),
-                          )
+                          const stageOptions = getShipmentStageOptions(shipmentType)
                           return (
                         <form
                           onChange={(event) => {
@@ -5134,7 +5130,7 @@ function Storefront() {
                           onSubmit={(event) => void handleAdminShipmentSave(event, order.id)}
                         >
                           <p className="admin-shipment-editor-intro">
-                            La etapa avanza según el tipo de envío. Podés guardar correo y código aunque todavía no tengas una fecha estimada.
+                            Podés elegir cualquier etapa, incluso una anterior, para corregir inconvenientes. El historial conserva cada actualización.
                           </p>
                           <label>
                             Tipo de envío
@@ -5273,7 +5269,7 @@ function Storefront() {
                             </p>
                           )}
                           <button className="admin-order-action admin-shipment-save" type="submit" disabled={adminShipmentBusy === order.id}>
-                            {adminShipmentBusy === order.id ? 'Guardando…' : 'Guardar seguimiento'}
+                            {adminShipmentBusy === order.id ? 'Guardando cambio…' : 'Guardar estado y seguimiento'}
                           </button>
                         </form>
                           )

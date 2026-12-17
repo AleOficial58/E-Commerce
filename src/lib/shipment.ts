@@ -18,6 +18,16 @@ export const shipmentStages = [
   'delivered',
 ] as const satisfies readonly ShipmentStage[]
 
+const dispatchedStates = new Set([
+  'shipped',
+  'delivered',
+  'international_transit',
+  'customs',
+  'in_argentina',
+  'local_transit',
+  'out_for_delivery',
+])
+
 const shipmentStageOptions: Record<ShipmentType, { value: ShipmentStage; label: string }[]> = {
   local: [
     { value: 'preparing', label: 'En preparación' },
@@ -58,4 +68,15 @@ export function normalizeShipmentStageForType(
   if (isShipmentStageForType(stage, type)) return stage
   if (stage === 'delivered' || stage === 'preparing') return stage
   return type === 'international' ? 'international_transit' : 'local_transit'
+}
+
+export function hasBeenDispatched(statusHistory: unknown): boolean {
+  return Array.isArray(statusHistory) && statusHistory.some(
+    (event: unknown) =>
+      typeof event === 'object' &&
+      event !== null &&
+      'status' in event &&
+      typeof event.status === 'string' &&
+      dispatchedStates.has(event.status),
+  )
 }

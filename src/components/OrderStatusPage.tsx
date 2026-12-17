@@ -430,8 +430,13 @@ export function OrderStatusPage({
                     aria-label="Seguimiento del pedido"
                   >
                     {fulfillmentSteps.map((step, index) => {
-                      const statusEvent = order?.statusHistory.find((event) => event.status === step.status)
-                      const eventDate = statusEvent
+                      const statusEvent = order?.statusHistory
+                        .filter((event) => event.status === step.status)
+                        .reduce<CustomerOrderStatus['statusHistory'][number] | null>(
+                          (latest, event) => !latest || event.at > latest.at ? event : latest,
+                          null,
+                        )
+                      const eventDate = statusEvent && index <= activeStep
                         ? new Intl.DateTimeFormat('es-AR', {
                             day: '2-digit',
                             month: 'short',
