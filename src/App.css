@@ -12168,6 +12168,14 @@ html[data-theme='dark'] .customer-order-tabs button.is-active {
   margin: 10px 0 5px;
 }
 
+.admin-main .admin-shipment-editor-intro {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--admin-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .admin-main .admin-shipment-editor label {
   gap: 8px;
   font-size: 11px;
@@ -12192,6 +12200,28 @@ html[data-theme='dark'] .customer-order-tabs button.is-active {
   min-height: 44px;
   padding-inline: 17px;
   border-radius: 999px;
+}
+
+.admin-main .admin-shipment-feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: 13px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-main .admin-shipment-feedback-success {
+  border-color: color-mix(in srgb, #43815a 25%, var(--admin-line));
+  background: color-mix(in srgb, #e6f4e9 68%, var(--admin-surface));
+  color: #28643c;
+}
+
+.admin-main .admin-shipment-feedback-error {
+  border-color: color-mix(in srgb, #b34e4e 30%, var(--admin-line));
+  background: color-mix(in srgb, #fbe9e9 72%, var(--admin-surface));
+  color: #8b3030;
 }
 
 .admin-main .admin-order-action {

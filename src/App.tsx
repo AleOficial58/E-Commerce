@@ -36,6 +36,8 @@ import {
   verifyAdminOrderRefund,
   type AdminOrder,
   type AdminShipmentUpdate,
+  type ShipmentStage,
+  type ShipmentType,
   type CustomerOrderStatus,
   type CustomerOrderSummary,
   type ShippingAddress,
@@ -63,7 +65,13 @@ import { OrderStatusPage } from './components/OrderStatusPage'
 import { OrderMessages } from './components/OrderMessages'
 import { NotificationCenter } from './components/NotificationCenter'
 import { useNotificationStore } from './lib/notificationStore'
-import { getArgentinaDateInputValue } from './lib/deliveryEstimate'
+import { getArgentinaDateInputValue, isDateRangeOrdered } from './lib/deliveryEstimate'
+import {
+  getShipmentStageOptions,
+  isShipmentStageForType,
+  normalizeShipmentStageForType,
+  shipmentStages,
+} from './lib/shipment'
 import {
   calculateShippingCost,
   FREE_SHIPPING_THRESHOLD_ARS,
@@ -269,7 +277,7 @@ type CustomerProfile = {
   postalCode: string
 }
 
-type AdminDeliveryEstimateMode = 'range' | 'today' | 'date'
+type AdminDeliveryEstimateMode = 'none' | 'range' | 'today' | 'date'
 
 const emptyCustomerProfile: CustomerProfile = {
   name: '',
@@ -1872,6 +1880,11 @@ function Storefront() {
   const [adminProductReviewsNextCursor, setAdminProductReviewsNextCursor] = useState<string | null>(null)
   const [adminProductReviewsHasMore, setAdminProductReviewsHasMore] = useState(false)
   const [adminShipmentBusy, setAdminShipmentBusy] = useState('')
+  const [adminShipmentTypes, setAdminShipmentTypes] = useState<Record<string, ShipmentType>>({})
+  const [adminShipmentStages, setAdminShipmentStages] = useState<Record<string, ShipmentStage>>({})
+  const [adminShipmentFeedback, setAdminShipmentFeedback] = useState<
+    Record<string, { kind: 'success' | 'error'; message: string }>
+  >({})
   const [adminDeliveryEstimateModes, setAdminDeliveryEstimateModes] = useState<
     Record<string, AdminDeliveryEstimateMode>
   >({})
@@ -3766,6 +3779,21 @@ function Storefront() {
       await updateAdminOrderStatus(user, orderId, status)
       const orders = await loadAdminOrders(user)
       setAdminOrders(orders)
+      setAdminShipmentTypes((current) => {
+        const next = { ...current }
+        delete next[orderId]
+        return next
+      })
+      setAdminShipmentStages((current) => {
+        const next = { ...current }
+        delete next[orderId]
+        return next
+      })
+      setAdminShipmentFeedback((current) => {
+        const next = { ...current }
+        delete next[orderId]
+        return next
+      })
       setNotice('Se actualizó el estado del pedido.')
     } catch (error) {
       console.error('No se pudo actualizar el pedido desde administración.')
@@ -3803,32 +3831,46 @@ function Storefront() {
       ? getArgentinaDateInputValue()
       : estimateMode === 'date'
         ? exactDate
-        : rangeStart
+        : estimateMode === 'none'
+          ? ''
+          : rangeStart
     const estimatedDeliveryEnd = estimateMode === 'today'
       ? estimatedDeliveryStart
       : estimateMode === 'date'
         ? exactDate
-        : rangeEnd
+        : estimateMode === 'none'
+          ? ''
+          : rangeEnd
     if (
       (shipmentType !== 'local' && shipmentType !== 'international') ||
-      (estimateMode !== 'range' && estimateMode !== 'today' && estimateMode !== 'date') ||
-      typeof shipmentStage !== 'string' ||
-      ![
-        'preparing',
-        'international_transit',
-        'customs',
-        'in_argentina',
-        'local_transit',
-        'out_for_delivery',
-        'delivered',
-      ].includes(shipmentStage)
+      (estimateMode !== 'none' && estimateMode !== 'range' && estimateMode !== 'today' && estimateMode !== 'date') ||
+      !isShipmentStageForType(shipmentStage, shipmentType)
     ) {
-      setAdminError('Seleccioná el tipo de envío y una etapa válida.')
+      setAdminShipmentFeedback((current) => ({
+        ...current,
+        [orderId]: {
+          kind: 'error',
+          message: 'Revisá el tipo de envío y elegí una etapa disponible para ese envío.',
+        },
+      }))
+      return
+    }
+    if (
+      estimateMode === 'range' &&
+      !isDateRangeOrdered(estimatedDeliveryStart, estimatedDeliveryEnd)
+    ) {
+      setAdminShipmentFeedback((current) => ({
+        ...current,
+        [orderId]: {
+          kind: 'error',
+          message: 'La fecha “Desde” debe ser igual o anterior a “Hasta”.',
+        },
+      }))
       return
     }
     const shipment: AdminShipmentUpdate = {
       shipmentType,
-      shipmentStage: shipmentStage as AdminShipmentUpdate['shipmentStage'],
+      shipmentStage,
       estimatedDeliveryStart,
       estimatedDeliveryEnd,
       shipmentStageDetail: String(formData.get('shipmentStageDetail') ?? ''),
@@ -3838,13 +3880,46 @@ function Storefront() {
     }
     setAdminShipmentBusy(orderId)
     setAdminError('')
+    setAdminShipmentFeedback((current) => {
+      const next = { ...current }
+      delete next[orderId]
+      return next
+    })
     try {
       await updateAdminShipment(user, orderId, shipment)
       setAdminOrders(await loadAdminOrders(user))
+      setAdminShipmentTypes((current) => {
+        const next = { ...current }
+        delete next[orderId]
+        return next
+      })
+      setAdminShipmentStages((current) => {
+        const next = { ...current }
+        delete next[orderId]
+        return next
+      })
+      setAdminDeliveryEstimateModes((current) => {
+        const next = { ...current }
+        delete next[orderId]
+        return next
+      })
+      setAdminShipmentFeedback((current) => ({
+        ...current,
+        [orderId]: {
+          kind: 'success',
+          message: 'Seguimiento guardado. Los cambios ya están disponibles para el cliente.',
+        },
+      }))
       setNotice('Se actualizó el seguimiento y la fecha estimada.')
     } catch (error) {
       console.error('No se pudo actualizar el seguimiento del pedido.', error)
-      setAdminError(error instanceof Error ? error.message : 'No se pudo actualizar el seguimiento.')
+      setAdminShipmentFeedback((current) => ({
+        ...current,
+        [orderId]: {
+          kind: 'error',
+          message: error instanceof Error ? error.message : 'No se pudo actualizar el seguimiento.',
+        },
+      }))
     } finally {
       setAdminShipmentBusy('')
     }
@@ -5012,24 +5087,93 @@ function Storefront() {
                       order.status !== 'cancellation_refund_pending' && (
                       <details className="admin-shipment-editor">
                         <summary>Configurar envío y seguimiento</summary>
-                        <form onSubmit={(event) => void handleAdminShipmentSave(event, order.id)}>
+                        {(() => {
+                          const shipmentType = adminShipmentTypes[order.id] ?? order.shipmentType ?? 'local'
+                          const fallbackStage: ShipmentStage = order.shipmentStage ??
+                            (order.status === 'shipped'
+                              ? order.shipmentType === 'international' ? 'international_transit' : 'local_transit'
+                              : order.status === 'delivered' ? 'delivered' : 'preparing')
+                          const initialStage = normalizeShipmentStageForType(fallbackStage, shipmentType)
+                          const shipmentStage = adminShipmentStages[order.id] ?? initialStage
+                          const stageOptions = getShipmentStageOptions(shipmentType).filter(
+                            (option) => shipmentStages.indexOf(option.value) >= shipmentStages.indexOf(shipmentStage),
+                          )
+                          return (
+                        <form
+                          onChange={(event) => {
+                            const form = event.currentTarget
+                            const estimateMode = (form.elements.namedItem('estimateMode') as HTMLSelectElement | null)?.value
+                            const startInput = form.elements.namedItem('estimatedDeliveryStart')
+                            const endInput = form.elements.namedItem('estimatedDeliveryEnd')
+                            if (
+                              estimateMode === 'range' &&
+                              startInput instanceof HTMLInputElement &&
+                              endInput instanceof HTMLInputElement
+                            ) {
+                              endInput.min = startInput.value
+                              if (
+                                startInput.value &&
+                                endInput.value &&
+                                !isDateRangeOrdered(startInput.value, endInput.value)
+                              ) {
+                                setAdminShipmentFeedback((current) => ({
+                                  ...current,
+                                  [order.id]: {
+                                    kind: 'error',
+                                    message: 'La fecha “Desde” debe ser igual o anterior a “Hasta”.',
+                                  },
+                                }))
+                                return
+                              }
+                            }
+                            setAdminShipmentFeedback((current) => {
+                              const next = { ...current }
+                              delete next[order.id]
+                              return next
+                            })
+                          }}
+                          onSubmit={(event) => void handleAdminShipmentSave(event, order.id)}
+                        >
+                          <p className="admin-shipment-editor-intro">
+                            La etapa avanza según el tipo de envío. Podés guardar correo y código aunque todavía no tengas una fecha estimada.
+                          </p>
                           <label>
                             Tipo de envío
-                            <select name="shipmentType" defaultValue={order.shipmentType ?? 'local'}>
+                            <select
+                              name="shipmentType"
+                              value={shipmentType}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value
+                                if (value !== 'local' && value !== 'international') return
+                                setAdminShipmentTypes((current) => ({ ...current, [order.id]: value }))
+                                setAdminShipmentStages((current) => ({
+                                  ...current,
+                                  [order.id]: normalizeShipmentStageForType(
+                                    current[order.id] ?? shipmentStage,
+                                    value,
+                                  ),
+                                }))
+                              }}
+                            >
                               <option value="local">Local</option>
                               <option value="international">Internacional</option>
                             </select>
                           </label>
                           <label>
                             Etapa actual
-                            <select name="shipmentStage" defaultValue={order.shipmentStage ?? (order.status === 'shipped' ? 'local_transit' : order.status === 'delivered' ? 'delivered' : order.status === 'preparing' ? 'preparing' : 'preparing')}>
-                              <option value="preparing">En preparación</option>
-                              <option value="international_transit">En camino desde el exterior</option>
-                              <option value="customs">En aduana</option>
-                              <option value="in_argentina">En Argentina</option>
-                              <option value="local_transit">En camino al domicilio</option>
-                              <option value="out_for_delivery">En reparto</option>
-                              <option value="delivered">Entregada</option>
+                            <select
+                              name="shipmentStage"
+                              value={shipmentStage}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value
+                                if (isShipmentStageForType(value, shipmentType)) {
+                                  setAdminShipmentStages((current) => ({ ...current, [order.id]: value }))
+                                }
+                              }}
+                            >
+                              {stageOptions.map((option) => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                              ))}
                             </select>
                           </label>
                           {(() => {
@@ -5037,7 +5181,12 @@ function Storefront() {
                               order.estimatedDeliveryStart &&
                               order.estimatedDeliveryStart === order.estimatedDeliveryEnd,
                             )
-                            const defaultEstimateMode: AdminDeliveryEstimateMode = hasSingleDate
+                            const hasEstimate = Boolean(
+                              order.estimatedDeliveryStart && order.estimatedDeliveryEnd,
+                            )
+                            const defaultEstimateMode: AdminDeliveryEstimateMode = !hasEstimate
+                              ? 'none'
+                              : hasSingleDate
                               ? order.estimatedDeliveryStart === getArgentinaDateInputValue()
                                 ? 'today'
                                 : 'date'
@@ -5052,7 +5201,7 @@ function Storefront() {
                                     value={estimateMode}
                                     onChange={(event) => {
                                       const value = event.target.value
-                                      if (value === 'range' || value === 'today' || value === 'date') {
+                                      if (value === 'none' || value === 'range' || value === 'today' || value === 'date') {
                                         setAdminDeliveryEstimateModes((current) => ({
                                           ...current,
                                           [order.id]: value,
@@ -5060,6 +5209,7 @@ function Storefront() {
                                       }
                                     }}
                                   >
+                                    <option value="none">Sin fecha estimada</option>
                                     <option value="range">Entre dos fechas</option>
                                     <option value="today">Llega hoy</option>
                                     <option value="date">Un día específico</option>
@@ -5082,6 +5232,7 @@ function Storefront() {
                                         name="estimatedDeliveryEnd"
                                         type="date"
                                         defaultValue={order.estimatedDeliveryEnd ?? ''}
+                                        min={order.estimatedDeliveryStart ?? undefined}
                                         required
                                       />
                                     </label>
@@ -5096,12 +5247,16 @@ function Storefront() {
                                       required
                                     />
                                   </label>
-                                ) : (
+                                ) : estimateMode === 'today' ? (
                                   <p className="admin-shipment-estimate-hint">
                                     La fecha se guardará como hoy ({new Intl.DateTimeFormat('es-AR', {
                                       dateStyle: 'long',
                                       timeZone: 'UTC',
                                     }).format(new Date(`${getArgentinaDateInputValue()}T12:00:00Z`))}).
+                                  </p>
+                                ) : (
+                                  <p className="admin-shipment-estimate-hint">
+                                    Al guardar, se quitará cualquier fecha estimada guardada. Podés informar una cuando la tengas.
                                   </p>
                                 )}
                               </>
@@ -5111,10 +5266,20 @@ function Storefront() {
                           <label>Correo / transportista<input name="trackingCarrier" defaultValue={order.trackingCarrier ?? ''} maxLength={80} placeholder="Correo Argentino, Andreani…" /></label>
                           <label>Código de seguimiento<input name="trackingCode" defaultValue={order.trackingCode ?? ''} maxLength={80} /></label>
                           <label className="admin-shipment-full">Enlace de seguimiento<input name="trackingUrl" type="url" defaultValue={order.trackingUrl ?? ''} placeholder="https://…" /></label>
+                          {adminShipmentFeedback[order.id] && (
+                            <p
+                              className={`admin-shipment-feedback admin-shipment-feedback-${adminShipmentFeedback[order.id].kind}`}
+                              role={adminShipmentFeedback[order.id].kind === 'error' ? 'alert' : 'status'}
+                            >
+                              {adminShipmentFeedback[order.id].message}
+                            </p>
+                          )}
                           <button className="admin-order-action admin-shipment-save" type="submit" disabled={adminShipmentBusy === order.id}>
                             {adminShipmentBusy === order.id ? 'Guardando…' : 'Guardar seguimiento'}
                           </button>
                         </form>
+                          )
+                        })()}
                       </details>
                     )}
                     {order.paymentStatus === 'approved' && order.status === 'new' && <button className="admin-order-action" onClick={() => void handleAdminOrderStatus(order.id, 'preparing')}>Preparar pedido <Icon name="arrow" size={15} /></button>}

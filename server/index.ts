@@ -23,6 +23,11 @@ import {
   paymentMatchesMode,
 } from './paymentMode.js'
 import {
+  isShipmentStageForType,
+  isShipmentType,
+  shipmentStages,
+} from '../src/lib/shipment.js'
+import {
   EmailDeliveryError,
   getActionCodeSettings,
   getEmailTransport,
@@ -599,17 +604,6 @@ type MercadoPagoPayment = {
     last_four_digits?: string
   }
 }
-
-const shipmentTypes = ['local', 'international'] as const
-const shipmentStages = [
-  'preparing',
-  'international_transit',
-  'customs',
-  'in_argentina',
-  'local_transit',
-  'out_for_delivery',
-  'delivered',
-] as const
 
 function getMercadoPagoAccessToken(): string {
   const token = process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()
@@ -3193,15 +3187,17 @@ app.patch(
           datePattern.test(value) &&
           Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
           new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
-        const validStageForShipment = shipmentType === 'international'
-          ? (shipmentStages as readonly unknown[]).includes(shipmentStage)
-          : ['preparing', 'local_transit', 'out_for_delivery', 'delivered'].includes(String(shipmentStage))
+        const validStageForShipment =
+          isShipmentType(shipmentType) && isShipmentStageForType(shipmentStage, shipmentType)
+        const hasNoEstimate =
+          estimatedDeliveryStart === '' && estimatedDeliveryEnd === ''
+        const hasValidEstimate =
+          validDate(estimatedDeliveryStart) &&
+          validDate(estimatedDeliveryEnd) &&
+          estimatedDeliveryStart <= estimatedDeliveryEnd
         if (
-          !(shipmentTypes as readonly unknown[]).includes(shipmentType) ||
           !validStageForShipment ||
-          !validDate(estimatedDeliveryStart) ||
-          !validDate(estimatedDeliveryEnd) ||
-          estimatedDeliveryStart > estimatedDeliveryEnd ||
+          (!hasNoEstimate && !hasValidEstimate) ||
           typeof shipmentStageDetail !== 'string' || shipmentStageDetail.length > 240 ||
           typeof trackingCarrier !== 'string' || trackingCarrier.length > 80 ||
           typeof trackingCode !== 'string' || trackingCode.length > 80 ||
@@ -3225,8 +3221,13 @@ app.patch(
           }
         }
         updates.shipmentType = shipmentType
-        updates.estimatedDeliveryStart = estimatedDeliveryStart
-        updates.estimatedDeliveryEnd = estimatedDeliveryEnd
+        if (hasNoEstimate) {
+          updates.estimatedDeliveryStart = FieldValue.delete()
+          updates.estimatedDeliveryEnd = FieldValue.delete()
+        } else {
+          updates.estimatedDeliveryStart = estimatedDeliveryStart
+          updates.estimatedDeliveryEnd = estimatedDeliveryEnd
+        }
         updates.shipmentStage = shipmentStage
         updates.shipmentStageDetail = shipmentStageDetail.trim()
         updates.trackingCarrier = trackingCarrier.trim()

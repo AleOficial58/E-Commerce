@@ -42,6 +42,12 @@ export function getArgentinaDateInputValue(date = new Date()): string {
   return `${year}-${month}-${day}`
 }
 
+export function isDateRangeOrdered(start: string, end: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(start) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(end) &&
+    start <= end
+}
+
 /**
  * Presents a completed delivery from its recorded event time, never the stale
  * estimate that was set while the order was still in transit.

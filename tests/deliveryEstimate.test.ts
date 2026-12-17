@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatDeliveredAt, formatEstimatedDelivery } from '../src/lib/deliveryEstimate.ts'
+import {
+  formatDeliveredAt,
+  formatEstimatedDelivery,
+  isDateRangeOrdered,
+} from '../src/lib/deliveryEstimate.ts'
 
 const now = new Date('2026-10-06T15:00:00.000Z')
 
@@ -21,6 +25,12 @@ test('retains a readable range when the dates are different', () => {
     formatEstimatedDelivery('2026-10-07', '2026-10-09', now),
     'Llega entre el 7 de octubre y el 9 de octubre',
   )
+})
+
+test('rejects delivery ranges whose start date is after the end date', () => {
+  assert.equal(isDateRangeOrdered('2026-12-02', '2026-12-17'), true)
+  assert.equal(isDateRangeOrdered('2026-12-17', '2026-12-02'), false)
+  assert.equal(isDateRangeOrdered('', '2026-12-17'), false)
 })
 
 test('shows the actual delivery date instead of a future estimate after delivery', () => {

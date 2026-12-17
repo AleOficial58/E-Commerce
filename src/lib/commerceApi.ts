@@ -1,15 +1,8 @@
 import type { User } from 'firebase/auth'
 import type { SalesReportSummary } from './salesReporting'
+import type { ShipmentStage, ShipmentType } from './shipment'
 
-export type ShipmentType = 'local' | 'international'
-export type ShipmentStage =
-  | 'preparing'
-  | 'international_transit'
-  | 'customs'
-  | 'in_argentina'
-  | 'local_transit'
-  | 'out_for_delivery'
-  | 'delivered'
+export type { ShipmentStage, ShipmentType } from './shipment'
 
 export type ShippingAddress = {
   name: string
