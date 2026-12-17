@@ -18,6 +18,7 @@ import { calculateShippingCost } from '../src/lib/shipping.js'
 import { getSalesReport, SalesReportError } from './salesReporting.js'
 import {
   classifyMercadoPagoPaymentStatus,
+  isLocalMercadoPagoReturnUrl,
   isTestAccountPayment,
   paymentMatchesMode,
 } from './paymentMode.js'
@@ -1494,6 +1495,13 @@ app.post(
       if (!uid) throw new ApiError('Iniciá sesión antes de confirmar el pedido.', 401)
       const email = request.authenticatedUser?.email
       if (!email) throw new ApiError('La cuenta no tiene un email válido para iniciar el pago.', 400)
+      if (isLocalMercadoPagoReturnUrl(appUrl)) {
+        throw new ApiError(
+          'Mercado Pago no admite localhost como URL de retorno. Configurá PUBLIC_APP_URL con un dominio público HTTPS (Render o un túnel) y abrí la tienda desde ese mismo dominio.',
+          503,
+          'mp_local_return_url',
+        )
+      }
       getMercadoPagoAccessToken()
       if (
         mercadoPagoMode === 'production' &&

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   classifyMercadoPagoPaymentStatus,
+  isLocalMercadoPagoReturnUrl,
   isTestAccountPayment,
   paymentMatchesMode,
 } from '../server/paymentMode.ts'
@@ -33,6 +34,27 @@ test('no se confunde un dominio parecido con un usuario de prueba', () => {
   assert.equal(isTestAccountPayment({ payer: { email: 'test_user_1@testuser.com.evil.io' } }), false)
   assert.equal(isTestAccountPayment({ payer: { email: 'x@testuser.com' } }), false)
   assert.equal(isTestAccountPayment({ payer: testBuyer }), true)
+})
+
+test('rechaza hosts locales en las URLs de retorno de Mercado Pago, no dominios públicos', () => {
+  for (const url of [
+    'http://localhost:5173',
+    'https://store.localhost',
+    'http://127.0.0.1:5173',
+    'http://127.20.30.40',
+    'http://0.0.0.0:5173',
+    'http://[::1]:5173',
+  ]) {
+    assert.equal(isLocalMercadoPagoReturnUrl(new URL(url)), true, url)
+  }
+
+  for (const url of [
+    'https://lumina-example.ngrok-free.app',
+    'https://localhost.example.com',
+    'https://lumina.onrender.com',
+  ]) {
+    assert.equal(isLocalMercadoPagoReturnUrl(new URL(url)), false, url)
+  }
 })
 
 test('clasifica estados no terminales sin confundirlos con pagos rechazados', () => {

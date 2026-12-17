@@ -5,6 +5,21 @@ export type PaymentModeInfo = {
   payer?: { email?: string | null } | null
 }
 
+export function isLocalMercadoPagoReturnUrl(url: URL): boolean {
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '::1' ||
+    hostname === '0.0.0.0'
+  ) return true
+
+  const octets = hostname.split('.')
+  return octets.length === 4 &&
+    octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255) &&
+    Number(octets[0]) === 127
+}
+
 export type MercadoPagoPaymentDisposition =
   | 'approved'
   | 'pending'
