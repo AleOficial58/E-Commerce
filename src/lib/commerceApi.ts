@@ -264,7 +264,7 @@ export async function checkAdminAccess(user: User): Promise<boolean> {
 }
 
 export function pollCustomerOrder(
-  user: User,
+  user: Pick<User, 'getIdToken'>,
   orderId: string,
   onUpdate: (result: { order: CustomerOrderStatus }) => void,
   onError: (error: Error) => void,
@@ -274,23 +274,39 @@ export function pollCustomerOrder(
   let active = true
   let timeout: number | undefined
   let paymentNeedsSync = true
+  let paymentSyncAttempts = 0
+  const maxPaymentSyncAttempts = 3
+  const paymentSyncRetryDelays = [5_000, 15_000, 30_000]
 
   const poll = async () => {
     let nextPollInterval = 3000
     let paymentSyncError: Error | null = null
     try {
-      if (paymentNeedsSync) {
+      if (paymentNeedsSync && paymentSyncAttempts < maxPaymentSyncAttempts) {
+        paymentSyncAttempts += 1
         try {
-          await apiRequest(user, `/api/orders/${encodeURIComponent(orderId)}/payment-sync`, {
-            method: 'POST',
-            body: { paymentId },
-          })
-          paymentNeedsSync = false
+          const syncResult = await apiRequest<{ paymentFound: boolean }>(
+            user,
+            `/api/orders/${encodeURIComponent(orderId)}/payment-sync`,
+            {
+              method: 'POST',
+              body: { paymentId },
+            },
+          )
+          if (typeof syncResult.paymentFound !== 'boolean') {
+            throw new Error('El servidor devolvió un resultado de conciliación no válido.')
+          }
+          paymentNeedsSync = !syncResult.paymentFound
+          if (paymentNeedsSync) {
+            nextPollInterval = paymentSyncRetryDelays[paymentSyncAttempts - 1] ?? 30_000
+          }
         } catch (error) {
           if (!active) return
           paymentSyncError = error instanceof Error
             ? error
             : new Error('No pudimos conciliar el pago con Mercado Pago.')
+          paymentNeedsSync = paymentSyncAttempts < maxPaymentSyncAttempts
+          nextPollInterval = paymentSyncRetryDelays[paymentSyncAttempts - 1] ?? 30_000
         }
       }
       const result = await apiRequest<unknown>(
@@ -307,10 +323,22 @@ export function pollCustomerOrder(
       const order = result.order
       if (!active) return
       onUpdate({ order })
+      if (
+        order.paymentStatus === 'approved' ||
+        ['rejected', 'cancelled', 'refunded', 'charged_back', 'expired', 'preference_failed']
+          .includes(order.paymentStatus)
+      ) {
+        paymentNeedsSync = false
+      }
       nextPollInterval = order.paymentStatus === 'approved' ? 15_000 : 3000
+      if (paymentNeedsSync && paymentSyncAttempts < maxPaymentSyncAttempts) {
+        nextPollInterval = paymentSyncRetryDelays[paymentSyncAttempts - 1] ?? 30_000
+      }
       if (paymentSyncError && order.paymentStatus !== 'approved') {
         onPaymentSyncError?.(paymentSyncError)
-        nextPollInterval = 10_000
+        if (!paymentNeedsSync || paymentSyncAttempts >= maxPaymentSyncAttempts) {
+          nextPollInterval = 10_000
+        }
       }
       if (
         ['rejected', 'cancelled', 'refunded', 'charged_back', 'expired', 'preference_failed']
@@ -348,7 +376,7 @@ export function revokeOwnAdminAccess(user: User): Promise<{ message: string }> {
 }
 
 async function apiRequest<T>(
-  user: User,
+  user: Pick<User, 'getIdToken'>,
   endpoint: string,
   options: { method?: string; body?: unknown } = {},
 ): Promise<T> {

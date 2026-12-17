@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isTestAccountPayment, paymentMatchesMode } from '../server/paymentMode.ts'
+import {
+  classifyMercadoPagoPaymentStatus,
+  isTestAccountPayment,
+  paymentMatchesMode,
+} from '../server/paymentMode.ts'
 
 const testBuyer = { email: 'test_user_1234567890@testuser.com' }
 const realBuyer = { email: 'persona@gmail.com' }
@@ -29,4 +33,16 @@ test('no se confunde un dominio parecido con un usuario de prueba', () => {
   assert.equal(isTestAccountPayment({ payer: { email: 'test_user_1@testuser.com.evil.io' } }), false)
   assert.equal(isTestAccountPayment({ payer: { email: 'x@testuser.com' } }), false)
   assert.equal(isTestAccountPayment({ payer: testBuyer }), true)
+})
+
+test('clasifica estados no terminales sin confundirlos con pagos rechazados', () => {
+  for (const status of ['pending', 'in_process', 'authorized', 'in_mediation']) {
+    assert.equal(classifyMercadoPagoPaymentStatus(status), 'pending')
+  }
+  assert.equal(classifyMercadoPagoPaymentStatus('rejected'), 'failed')
+  assert.equal(classifyMercadoPagoPaymentStatus('cancelled'), 'failed')
+  assert.equal(classifyMercadoPagoPaymentStatus('refunded'), 'reversed')
+  assert.equal(classifyMercadoPagoPaymentStatus('charged_back'), 'reversed')
+  assert.equal(classifyMercadoPagoPaymentStatus('approved'), 'approved')
+  assert.equal(classifyMercadoPagoPaymentStatus('new_status'), 'unknown')
 })

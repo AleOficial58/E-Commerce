@@ -2290,7 +2290,7 @@ function Storefront() {
       active = false
       unsubscribe()
     }
-  }, [addNotification, authLoading, observeOrder, paymentRefreshCount, paymentReturnOrderId, paymentReturnPaymentId, storeLoading, storeReadyForUid, user])
+  }, [addNotification, authLoading, observeOrder, paymentRefreshCount, paymentReturnOrderId, paymentReturnPaymentId, user])
 
   useEffect(() => {
     if (!user || authLoading || customerOrdersPageOpen || selectedCustomerOrderId || paymentReturnOrderId) return

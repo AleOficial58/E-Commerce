@@ -16,7 +16,11 @@ import {
 } from '../src/data/products.js'
 import { calculateShippingCost } from '../src/lib/shipping.js'
 import { getSalesReport, SalesReportError } from './salesReporting.js'
-import { isTestAccountPayment, paymentMatchesMode } from './paymentMode.js'
+import {
+  classifyMercadoPagoPaymentStatus,
+  isTestAccountPayment,
+  paymentMatchesMode,
+} from './paymentMode.js'
 import {
   EmailDeliveryError,
   getActionCodeSettings,
@@ -932,7 +936,8 @@ async function settleMercadoPagoPayment(payment: MercadoPagoPayment) {
     }
 
     const paymentStatus = typeof payment.status === 'string' ? payment.status : 'unknown'
-    if (paymentStatus === 'approved') {
+    const paymentDisposition = classifyMercadoPagoPaymentStatus(paymentStatus)
+    if (paymentDisposition === 'approved') {
       if (order.status === 'cancelled' && order.paymentStatus === 'cancelled') {
         transaction.update(orderRef, {
           paymentStatus: 'approved',
@@ -1031,7 +1036,31 @@ async function settleMercadoPagoPayment(payment: MercadoPagoPayment) {
       return
     }
 
-    if (['rejected', 'cancelled', 'refunded', 'charged_back'].includes(paymentStatus)) {
+    if (paymentDisposition === 'pending') {
+      if (order.inventoryHeld === true && order.paymentStatus !== 'approved') {
+        transaction.update(orderRef, {
+          paymentStatus: 'pending',
+          paymentId: String(payment.id),
+          updatedAt: FieldValue.serverTimestamp(),
+        })
+      }
+      return
+    }
+
+    if (paymentDisposition === 'unknown') {
+      console.error('Mercado Pago devolvió un estado de pago no reconocido.', {
+        orderId,
+        paymentId: String(payment.id),
+        paymentStatus,
+      })
+      throw new ApiError(
+        'Mercado Pago devolvió un estado de pago no reconocido. El pedido permanece pendiente.',
+        502,
+        'mp_unknown_payment_status',
+      )
+    }
+
+    if (paymentDisposition === 'failed' || paymentDisposition === 'reversed') {
       if (order.paymentStatus === 'approved') {
         if (paymentStatus === 'refunded' || paymentStatus === 'charged_back') {
           if (paymentStatus === 'refunded' && order.status === 'cancellation_refund_pending') {
@@ -1671,7 +1700,10 @@ app.post(
         ? suppliedPaymentId
         : await findMercadoPagoPaymentId(orderId)
       if (!paymentId) {
-        response.status(200).json({ message: 'Mercado Pago todavía no encontró un pago asociado a este pedido.' })
+        response.status(200).json({
+          paymentFound: false,
+          message: 'Mercado Pago todavía no encontró un pago asociado a este pedido.',
+        })
         return
       }
       const payment = await getMercadoPagoPayment(paymentId)
@@ -1682,7 +1714,10 @@ app.post(
         throw new ApiError('El pago no corresponde a este pedido.', 409)
       }
       await settleMercadoPagoPayment(payment)
-      response.status(200).json({ message: 'Se verificó el estado del pago con Mercado Pago.' })
+      response.status(200).json({
+        paymentFound: true,
+        message: 'Se verificó el estado del pago con Mercado Pago.',
+      })
     } catch (error) {
       next(error)
     }
