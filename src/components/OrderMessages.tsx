@@ -115,27 +115,34 @@ export function OrderMessages({
         {loading ? (
           <p className="order-loading">Cargando mensajes…</p>
         ) : messages.length ? (
-          messages.map((message) => (
-            <article
-              className={`order-message-bubble ${message.authorRole === (isAdmin ? 'admin' : 'customer') ? 'is-mine' : ''}`}
-              key={message.id}
-            >
-              <div>
-                <strong>{message.authorRole === 'admin' ? 'Equipo Lúmina' : message.authorName}</strong>
-                {message.createdAt && (
-                  <time dateTime={message.createdAt}>
-                    {new Intl.DateTimeFormat('es-AR', {
-                      day: '2-digit',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }).format(new Date(message.createdAt))}
-                  </time>
-                )}
-              </div>
-              <p>{message.body}</p>
-            </article>
-          ))
+          messages.map((message) => {
+            const isMine = message.authorRole === (isAdmin ? 'admin' : 'customer')
+            return (
+              <article
+                className={`order-message-bubble ${isMine ? 'is-mine' : ''}`}
+                key={message.id}
+              >
+                <div>
+                  <strong>
+                    {isMine
+                      ? isAdmin ? 'Equipo Lúmina' : 'Vos'
+                      : message.authorRole === 'admin' ? 'Equipo Lúmina' : message.authorName}
+                  </strong>
+                  {message.createdAt && (
+                    <time dateTime={message.createdAt}>
+                      {new Intl.DateTimeFormat('es-AR', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }).format(new Date(message.createdAt))}
+                    </time>
+                  )}
+                </div>
+                <p>{message.body}</p>
+              </article>
+            )
+          })
         ) : (
           <p className="order-message-empty">
             Todavía no hay mensajes. Escribinos desde acá y te responderemos en esta compra.
@@ -153,7 +160,7 @@ export function OrderMessages({
           onChange={(event) => setDraft(event.target.value)}
           maxLength={2000}
           placeholder="Escribí tu consulta…"
-          rows={3}
+          rows={2}
           required
         />
         <div>

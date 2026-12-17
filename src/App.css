@@ -3369,8 +3369,8 @@ main {
 
 .order-message-list {
   display: grid;
-  min-height: 185px;
-  max-height: 380px;
+  min-height: 140px;
+  max-height: 300px;
   align-content: start;
   gap: 10px;
   overflow: auto;
@@ -3411,12 +3411,12 @@ main {
 
 .order-message-bubble strong {
   color: #6a5260;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .order-message-bubble time {
   color: #9a8d92;
-  font-size: 8px;
+  font-size: 9px;
 }
 
 .order-message-bubble p,
@@ -3445,8 +3445,8 @@ main {
 
 .order-message-form textarea {
   width: 100%;
-  min-height: 76px;
-  max-height: 180px;
+  min-height: 60px;
+  max-height: 120px;
   resize: vertical;
   padding: 12px;
   border: 1px solid #e6ded9;
