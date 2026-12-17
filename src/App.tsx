@@ -368,6 +368,10 @@ function isCartRoute(): boolean {
   return /^\/carrito\/?$/.test(window.location.pathname)
 }
 
+function isCheckoutRoute(): boolean {
+  return /^\/checkout\/?$/.test(window.location.pathname)
+}
+
 type AdminAccessibilitySettings = {
   textScale: 'normal' | 'large' | 'largest'
   highContrast: boolean
@@ -1096,12 +1100,291 @@ function CartPage({
                 onClick={onCheckout}
                 disabled={storeLoading}
               >
-                Continuar al pago <Icon name="arrow" size={17} />
+                Continuar compra <Icon name="arrow" size={17} />
               </button>
               <div className="cart-page-secure-note">
                 <Icon name="lock" size={17} />
                 <span><strong>Pago seguro</strong><small>Mercado Pago procesa el pago. No guardamos datos de tarjeta.</small></span>
               </div>
+            </aside>
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}
+
+type MiniCartProps = {
+  cartItems: { product: Product; quantity: number }[]
+  cartCount: number
+  cartTotal: number
+  estimatedShipping: number
+  storeLoading: boolean
+  onChangeQuantity: (productId: string, amount: number) => void
+  onRemove: (productId: string) => void
+  onClose: () => void
+  onViewCart: () => void
+  onCheckout: () => void
+  onContinueShopping: () => void
+}
+
+function MiniCart({
+  cartItems,
+  cartCount,
+  cartTotal,
+  estimatedShipping,
+  storeLoading,
+  onChangeQuantity,
+  onRemove,
+  onClose,
+  onViewCart,
+  onCheckout,
+  onContinueShopping,
+}: MiniCartProps) {
+  return (
+    <div
+      className="drawer-backdrop cart-mini-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <aside className="cart-drawer cart-mini-drawer" role="dialog" aria-modal="true" aria-labelledby="mini-cart-title">
+        <div className="drawer-heading">
+          <div>
+            <span className="eyebrow section-eyebrow">TU SELECCIÓN</span>
+            <h2 id="mini-cart-title">Carrito <span>({cartCount})</span></h2>
+          </div>
+          <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar carrito" autoFocus>
+            <Icon name="close" />
+          </button>
+        </div>
+        {cartItems.length ? (
+          <>
+            <div className="cart-list">
+              {cartItems.map(({ product, quantity }) => {
+                const maximum = Math.min(product.stock ?? 50, MAX_ORDER_QUANTITY)
+                return (
+                  <article className="cart-item" key={product.id}>
+                    <img src={product.image} alt="" />
+                    <div className="cart-item-details">
+                      <span>{product.category}</span>
+                      <h3>{product.name}</h3>
+                      <strong>{money.format(product.price * quantity)}</strong>
+                      <div className="quantity-control" aria-label={`Cantidad de ${product.name}`}>
+                        <button
+                          type="button"
+                          aria-label={`Quitar una unidad de ${product.name}`}
+                          onClick={() => onChangeQuantity(product.id, -1)}
+                          disabled={storeLoading || quantity <= 1}
+                        >
+                          <Icon name="minus" size={15} />
+                        </button>
+                        <span aria-live="polite">{quantity}</span>
+                        <button
+                          type="button"
+                          aria-label={`Agregar una unidad de ${product.name}`}
+                          onClick={() => onChangeQuantity(product.id, 1)}
+                          disabled={storeLoading || quantity >= maximum}
+                        >
+                          <Icon name="plus" size={15} />
+                        </button>
+                      </div>
+                      <button
+                        className="cart-mini-remove"
+                        type="button"
+                        onClick={() => onRemove(product.id)}
+                        disabled={storeLoading}
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+            <div className="cart-summary cart-mini-summary">
+              <div><span>Subtotal</span><strong>{money.format(cartTotal)}</strong></div>
+              <div><span>Envío estimado</span><strong>{estimatedShipping ? money.format(estimatedShipping) : 'Gratis'}</strong></div>
+              <div className="cart-mini-grand-total"><span>Total estimado</span><strong>{money.format(cartTotal + estimatedShipping)}</strong></div>
+              <button className="button button-outline cart-mini-view-cart" type="button" onClick={onViewCart}>
+                Ver carrito completo
+              </button>
+              <button className="button button-dark checkout-button" type="button" onClick={onCheckout} disabled={storeLoading}>
+                Continuar compra <Icon name="arrow" size={17} />
+              </button>
+              <small>El pago se completa de forma segura en Mercado Pago.</small>
+            </div>
+          </>
+        ) : (
+          <div className="empty-cart">
+            <span><Icon name="bag" size={30} /></span>
+            <h3>Tu carrito está vacío</h3>
+            <p>Explorá la tienda y agregá los productos que quieras comprar.</p>
+            <button className="button button-dark" type="button" onClick={onContinueShopping}>
+              Explorar productos <Icon name="arrow" size={17} />
+            </button>
+          </div>
+        )}
+      </aside>
+    </div>
+  )
+}
+
+type CheckoutPageProps = {
+  user: User | null
+  cartItems: { product: Product; quantity: number }[]
+  cartCount: number
+  cartTotal: number
+  estimatedShipping: number
+  shipping: ShippingAddress
+  shippingReady: boolean
+  checkoutBusy: boolean
+  checkoutError: string
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  onSignIn: () => void
+  onBackToCart: () => void
+  onContinueShopping: () => void
+}
+
+function CheckoutPage({
+  user,
+  cartItems,
+  cartCount,
+  cartTotal,
+  estimatedShipping,
+  shipping,
+  shippingReady,
+  checkoutBusy,
+  checkoutError,
+  onSubmit,
+  onSignIn,
+  onBackToCart,
+  onContinueShopping,
+}: CheckoutPageProps) {
+  return (
+    <main className="checkout-page">
+      <div className="checkout-page-container">
+        <header className="checkout-page-heading">
+          <div>
+            <span className="eyebrow section-eyebrow">COMPRA SEGURA</span>
+            <h1>Finalizá tu compra</h1>
+            <p>Revisá la entrega y confirmá el total antes de ir a Mercado Pago.</p>
+          </div>
+          <button className="cart-continue-shopping" type="button" onClick={onBackToCart} disabled={checkoutBusy}>
+            <Icon name="arrow" size={16} /> Volver al carrito
+          </button>
+        </header>
+
+        <ol className="checkout-progress" aria-label="Etapas de compra">
+          <li className="is-complete"><span>1</span> Carrito</li>
+          <li className="is-current" aria-current="step"><span>2</span> Entrega</li>
+          <li><span>3</span> Pago</li>
+        </ol>
+
+        {cartItems.length === 0 ? (
+          <section className="checkout-empty-state" aria-labelledby="checkout-empty-title">
+            <span className="cart-empty-page-icon"><Icon name="bag" size={28} /></span>
+            <h2 id="checkout-empty-title">No hay productos para pagar</h2>
+            <p>Volvé al carrito para revisar tus productos o seguí explorando la tienda.</p>
+            <div>
+              <button className="button button-outline" type="button" onClick={onBackToCart}>Ir al carrito</button>
+              <button className="button button-dark" type="button" onClick={onContinueShopping}>Volver a la tienda</button>
+            </div>
+          </section>
+        ) : (
+          <div className="checkout-page-layout">
+            <section className="checkout-delivery-card" aria-labelledby="checkout-delivery-title">
+              <div className="checkout-page-section-heading">
+                <span>2</span>
+                <div>
+                  <h2 id="checkout-delivery-title">Datos de entrega</h2>
+                  <p>Completá la dirección donde querés recibir tu pedido.</p>
+                </div>
+              </div>
+              {user ? (
+                shippingReady ? (
+                  <form id="checkout-shipping-form" className="checkout-page-form" onSubmit={onSubmit}>
+                    <div className="checkout-page-fields">
+                      <label>
+                        Nombre y apellido
+                        <input name="shipping-name" autoComplete="name" defaultValue={shipping.name} required maxLength={80} disabled={checkoutBusy} />
+                      </label>
+                      <label>
+                        Teléfono
+                        <input name="shipping-phone" type="tel" autoComplete="tel" defaultValue={shipping.phone} required maxLength={30} disabled={checkoutBusy} />
+                      </label>
+                      <label className="checkout-field-full">
+                        Calle y número
+                        <input name="shipping-address" autoComplete="street-address" defaultValue={shipping.address} required maxLength={120} disabled={checkoutBusy} />
+                      </label>
+                      <label className="checkout-field-full">
+                        Piso / departamento (opcional)
+                        <input name="shipping-apartment" autoComplete="address-line2" defaultValue={shipping.apartment} maxLength={60} disabled={checkoutBusy} />
+                      </label>
+                      <label>
+                        Localidad
+                        <input name="shipping-city" autoComplete="address-level2" defaultValue={shipping.city} required maxLength={80} disabled={checkoutBusy} />
+                      </label>
+                      <label>
+                        Provincia
+                        <input name="shipping-province" autoComplete="address-level1" defaultValue={shipping.province} required maxLength={80} disabled={checkoutBusy} />
+                      </label>
+                      <label className="checkout-field-full">
+                        Código postal
+                        <input name="shipping-postal" autoComplete="postal-code" defaultValue={shipping.postalCode} required maxLength={20} disabled={checkoutBusy} />
+                      </label>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="checkout-profile-loading" role="status">Cargando tus datos de entrega…</p>
+                )
+              ) : (
+                <div className="checkout-login-prompt">
+                  <span><Icon name="user" size={21} /></span>
+                  <div>
+                    <h3>Ingresá a tu cuenta para continuar</h3>
+                    <p>Necesitamos identificar tu compra y guardar los datos de entrega.</p>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <aside className="checkout-order-summary" aria-labelledby="checkout-summary-title">
+              <h2 id="checkout-summary-title">Resumen de tu compra</h2>
+              <ul className="checkout-order-items">
+                {cartItems.map(({ product, quantity }) => (
+                  <li key={product.id}>
+                    <img src={product.image} alt="" />
+                    <span><strong>{product.name}</strong><small>{quantity} {quantity === 1 ? 'unidad' : 'unidades'}</small></span>
+                    <b>{money.format(product.price * quantity)}</b>
+                  </li>
+                ))}
+              </ul>
+              <div className="checkout-page-totals">
+                <div><span>Productos ({cartCount})</span><strong>{money.format(cartTotal)}</strong></div>
+                <div><span>Envío estimado</span><strong>{estimatedShipping ? money.format(estimatedShipping) : 'Gratis'}</strong></div>
+                <div className="checkout-page-grand-total"><span>Total estimado</span><strong>{money.format(cartTotal + estimatedShipping)}</strong></div>
+              </div>
+              {checkoutError && <p className="profile-form-error checkout-page-error" role="alert">{checkoutError}</p>}
+              {user ? (
+                <button
+                  className="button button-dark checkout-page-submit"
+                  type="submit"
+                  form="checkout-shipping-form"
+                  disabled={checkoutBusy || !shippingReady}
+                >
+                  {!shippingReady
+                    ? 'Cargando datos de entrega…'
+                    : checkoutBusy
+                    ? <><span className="button-spinner" aria-hidden="true" /> Preparando pago…</>
+                    : <>Continuar a Mercado Pago <Icon name="arrow" size={17} /></>}
+                </button>
+              ) : (
+                <button className="button button-dark checkout-page-submit" type="button" onClick={onSignIn}>
+                  Ingresar para continuar <Icon name="arrow" size={17} />
+                </button>
+              )}
+              <p className="checkout-page-secure-note"><Icon name="lock" size={15} /> El pago se procesa en Mercado Pago; Lúmina no guarda los datos de tu tarjeta.</p>
             </aside>
           </div>
         )}
@@ -1258,7 +1541,8 @@ function Storefront() {
   const [reviewSummaryError, setReviewSummaryError] = useState('')
   const [productRouteId, setProductRouteId] = useState(getProductRouteId)
   const [cartPageOpen, setCartPageOpen] = useState(isCartRoute)
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [checkoutPageOpen, setCheckoutPageOpen] = useState(isCheckoutRoute)
+  const [cartMiniOpen, setCartMiniOpen] = useState(false)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
   const [paymentReturnOrderId, setPaymentReturnOrderId] = useState(() => getPaymentReturnParams().orderId)
@@ -1370,7 +1654,7 @@ function Storefront() {
   const storeReadyUid = useRef<string | null>(null)
   const notificationStore = useNotificationStore(user?.uid ?? null)
   const { addNotification } = notificationStore
-  const hasBlockingOverlay = authOpen || accountOpen || checkoutOpen ||
+  const hasBlockingOverlay = authOpen || accountOpen || cartMiniOpen ||
     profileEditorOpen || shoppingGuideOpen
 
   useEffect(() => {
@@ -1394,11 +1678,22 @@ function Storefront() {
     const syncRoutes = () => {
       setProductRouteId(getProductRouteId())
       setCartPageOpen(isCartRoute())
+      setCheckoutPageOpen(isCheckoutRoute())
+      setCartMiniOpen(false)
       setAdminOpen(window.location.pathname === '/admin')
     }
     window.addEventListener('popstate', syncRoutes)
     return () => window.removeEventListener('popstate', syncRoutes)
   }, [])
+
+  useEffect(() => {
+    if (!cartMiniOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCartMiniOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [cartMiniOpen])
 
   useEffect(() => {
     orderSnapshots.current.clear()
@@ -2351,6 +2646,19 @@ function Storefront() {
     0,
   )
   const estimatedShipping = calculateShippingCost(cartTotal)
+  const purchasePageOpen = cartPageOpen || checkoutPageOpen
+  const checkoutShippingReady = Boolean(user && customerProfileLoadedForUid === user.uid)
+  const checkoutShippingDefaults = user && checkoutShippingReady
+    ? {
+        name: customerProfile.name || user.displayName || '',
+        phone: customerProfile.phone,
+        address: customerProfile.address,
+        apartment: customerProfile.apartment,
+        city: customerProfile.city,
+        province: customerProfile.province,
+        postalCode: customerProfile.postalCode,
+      }
+    : checkoutShipping
   const favoriteProducts = catalog.filter((product) => favorites.includes(product.id))
   const customerProfileLoading =
     Boolean(user) && customerProfileLoadedForUid !== user?.uid
@@ -2433,8 +2741,41 @@ function Storefront() {
     }
     setProductRouteId('')
     setCartPageOpen(true)
+    setCheckoutPageOpen(false)
+    setCartMiniOpen(false)
     setAccountOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function openCheckoutPage() {
+    if (cartItems.length === 0) {
+      setNotice('Tu carrito está vacío. Agregá algún producto antes de continuar.')
+      openCartPage()
+      return
+    }
+    if (!isCheckoutRoute()) {
+      window.history.pushState({ luminaCheckout: true }, '', '/checkout')
+    }
+    setProductRouteId('')
+    setCartPageOpen(false)
+    setCheckoutPageOpen(true)
+    setCartMiniOpen(false)
+    setAccountOpen(false)
+    setCheckoutShipping({
+      name: customerProfile.name || user?.displayName || '',
+      phone: customerProfile.phone,
+      address: customerProfile.address,
+      apartment: customerProfile.apartment,
+      city: customerProfile.city,
+      province: customerProfile.province,
+      postalCode: customerProfile.postalCode,
+    })
+    setCheckoutError('')
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function openMiniCart() {
+    setCartMiniOpen(true)
   }
 
   function returnToStorefront() {
@@ -2443,6 +2784,8 @@ function Storefront() {
     }
     setProductRouteId('')
     setCartPageOpen(false)
+    setCheckoutPageOpen(false)
+    setCartMiniOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
@@ -2702,24 +3045,10 @@ function Storefront() {
     setProfileEditorOpen(true)
   }
 
-  function startCheckout() {
-    if (!user) {
-      setNotice('Ingresá a tu cuenta para continuar con el pago.')
-      setAuthMode('login')
-      setAuthOpen(true)
-      return
-    }
-    setCheckoutShipping({
-      name: customerProfile.name || user.displayName || '',
-      phone: customerProfile.phone,
-      address: customerProfile.address,
-      apartment: customerProfile.apartment,
-      city: customerProfile.city,
-      province: customerProfile.province,
-      postalCode: customerProfile.postalCode,
-    })
-    setCheckoutError('')
-    setCheckoutOpen(true)
+  function handleCheckoutSignIn() {
+    setAuthMode('login')
+    setAuthError('')
+    setAuthOpen(true)
   }
 
   async function handleMercadoPagoCheckout(event: FormEvent<HTMLFormElement>) {
@@ -2759,7 +3088,6 @@ function Storefront() {
       )
       setCustomerProfile(shipping)
       setCustomerProfileDraft(shipping)
-      setCheckoutOpen(false)
       window.location.assign(result.checkoutUrl)
     } catch (error) {
       console.error('No se pudo iniciar el checkout de Mercado Pago.')
@@ -3483,8 +3811,8 @@ function Storefront() {
   }
 
   return (
-    <div className="storefront-enter" role={adminOpen || cartPageOpen ? undefined : 'main'}>
-      {!cartPageOpen && (
+    <div className="storefront-enter" role={adminOpen || purchasePageOpen ? undefined : 'main'}>
+      {!purchasePageOpen && (
         <div
           className="announcement"
           role="region"
@@ -3521,16 +3849,16 @@ function Storefront() {
         </div>
       )}
 
-      <header className={`site-header${cartPageOpen ? ' cart-page-header' : ''}`}>
+      <header className={`site-header${purchasePageOpen ? ' cart-page-header' : ''}`}>
         <a
           className="wordmark"
-          href={cartPageOpen ? '/' : '#inicio'}
+          href={purchasePageOpen ? '/' : '#inicio'}
           aria-label="Lúmina, inicio"
-          onClick={cartPageOpen ? (event) => { event.preventDefault(); returnToStorefront() } : undefined}
+          onClick={purchasePageOpen ? (event) => { event.preventDefault(); returnToStorefront() } : undefined}
         >
           lúmina<span className="wordmark-star">✳</span>
         </a>
-        {!cartPageOpen && (
+        {!purchasePageOpen && (
           <nav className="main-nav" aria-label="Categorías">
             {categories.slice(1).map((category) => (
               <button key={category} onClick={() => showCategory(category)}>
@@ -3546,7 +3874,7 @@ function Storefront() {
               <Icon name="settings" size={16} /> Admin
             </button>
           )}
-          {!cartPageOpen && (
+          {!purchasePageOpen && (
             <>
               <button
                 className="icon-button mobile-search-toggle"
@@ -3607,13 +3935,12 @@ function Storefront() {
           </button>
           <button
             className="icon-button bag-button"
-            aria-label={cartPageOpen
-              ? `Estás en el carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`
-              : cartCount
-                ? `Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`
-                : 'Abrir carrito, vacío'}
-            aria-current={cartPageOpen ? 'page' : undefined}
-            onClick={openCartPage}
+            aria-label={cartCount
+              ? `Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`
+              : 'Abrir carrito, vacío'}
+            aria-haspopup="dialog"
+            aria-expanded={cartMiniOpen}
+            onClick={openMiniCart}
           >
             <Icon name="bag" />
             {cartCount > 0 && <span className="bag-count">{cartCount}</span>}
@@ -3621,7 +3948,23 @@ function Storefront() {
         </div>
       </header>
 
-      {cartPageOpen ? (
+      {checkoutPageOpen ? (
+        <CheckoutPage
+          user={user}
+          cartItems={cartItems}
+          cartCount={cartCount}
+          cartTotal={cartTotal}
+          estimatedShipping={estimatedShipping}
+          shipping={checkoutShippingDefaults}
+          shippingReady={checkoutShippingReady}
+          checkoutBusy={checkoutBusy}
+          checkoutError={checkoutError}
+          onSubmit={(event) => void handleMercadoPagoCheckout(event)}
+          onSignIn={handleCheckoutSignIn}
+          onBackToCart={openCartPage}
+          onContinueShopping={returnToStorefront}
+        />
+      ) : cartPageOpen ? (
         <CartPage
           cartItems={cartItems}
           cartCount={cartCount}
@@ -3630,7 +3973,7 @@ function Storefront() {
           storeLoading={storeLoading}
           onChangeQuantity={changeQuantity}
           onRemove={(productId) => changeQuantity(productId, -(cart[productId] ?? 0))}
-          onCheckout={startCheckout}
+          onCheckout={openCheckoutPage}
           onContinueShopping={returnToStorefront}
         />
       ) : (
@@ -3850,6 +4193,22 @@ function Storefront() {
       )}
 
       {notice && <div className="toast" role="status"><Icon name="check" size={18} />{notice}</div>}
+
+      {cartMiniOpen && (
+        <MiniCart
+          cartItems={cartItems}
+          cartCount={cartCount}
+          cartTotal={cartTotal}
+          estimatedShipping={estimatedShipping}
+          storeLoading={storeLoading}
+          onChangeQuantity={changeQuantity}
+          onRemove={(productId) => changeQuantity(productId, -(cart[productId] ?? 0))}
+          onClose={() => setCartMiniOpen(false)}
+          onViewCart={openCartPage}
+          onCheckout={openCheckoutPage}
+          onContinueShopping={returnToStorefront}
+        />
+      )}
 
       {authOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false) }}>
@@ -4091,43 +4450,6 @@ function Storefront() {
                 </div>
               </form>
             )}
-          </section>
-        </div>
-      )}
-
-      {checkoutOpen && user && (
-        <div className="checkout-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !checkoutBusy) setCheckoutOpen(false) }}>
-          <section className="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
-            <div className="profile-editor-heading">
-              <div>
-                <span className="eyebrow section-eyebrow">PAGO SEGURO · MERCADO PAGO</span>
-                <h2 id="checkout-title">Coordinemos tu pedido</h2>
-                <p>Completá los datos de entrega. Luego vas a continuar en Mercado Pago para realizar el pago.</p>
-              </div>
-              <button className="icon-button" type="button" onClick={() => setCheckoutOpen(false)} aria-label="Cerrar checkout" disabled={checkoutBusy}><Icon name="close" /></button>
-            </div>
-            <form className="checkout-form" onSubmit={(event) => void handleMercadoPagoCheckout(event)}>
-              <div className="checkout-fields">
-                <label>Nombre y apellido<input name="shipping-name" autoComplete="name" defaultValue={checkoutShipping.name} required maxLength={80} /></label>
-                <label>Teléfono<input name="shipping-phone" type="tel" autoComplete="tel" defaultValue={checkoutShipping.phone} required maxLength={30} /></label>
-                <label className="checkout-field-full">Calle y número<input name="shipping-address" autoComplete="street-address" defaultValue={checkoutShipping.address} required maxLength={120} /></label>
-                <label className="checkout-field-full">Piso / departamento (opcional)<input name="shipping-apartment" autoComplete="address-line2" defaultValue={checkoutShipping.apartment} maxLength={60} /></label>
-                <label>Localidad<input name="shipping-city" autoComplete="address-level2" defaultValue={checkoutShipping.city} required maxLength={80} /></label>
-                <label>Provincia<input name="shipping-province" autoComplete="address-level1" defaultValue={checkoutShipping.province} required maxLength={80} /></label>
-                <label>Código postal<input name="shipping-postal" autoComplete="postal-code" defaultValue={checkoutShipping.postalCode} required maxLength={20} /></label>
-              </div>
-              <div className="checkout-totals">
-                <div><span>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</span><strong>{money.format(cartTotal)}</strong></div>
-                <div><span>Envío</span><strong>{estimatedShipping ? money.format(estimatedShipping) : 'Gratis'}</strong></div>
-                <div className="checkout-grand-total"><span>Total a pagar</span><strong>{money.format(cartTotal + estimatedShipping)}</strong></div>
-              </div>
-              {checkoutError && <p className="profile-form-error" role="alert">{checkoutError}</p>}
-              <button className="button button-dark profile-save-button" type="submit" disabled={checkoutBusy}>
-                {checkoutBusy ? <><span className="button-spinner" aria-hidden="true" /> Preparando pago…</> : 'Continuar a Mercado Pago'}
-                {!checkoutBusy && <Icon name="arrow" size={17} />}
-              </button>
-              <p className="checkout-disclaimer">El estado del pedido se confirma cuando Mercado Pago notifica el resultado al servidor.</p>
-            </form>
           </section>
         </div>
       )}
