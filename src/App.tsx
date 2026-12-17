@@ -84,6 +84,7 @@ type IconName =
   | 'close'
   | 'heart'
   | 'lock'
+  | 'location'
   | 'minus'
   | 'plus'
   | 'search'
@@ -124,6 +125,8 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       return <svg {...common}><path d="M20.8 8.7c0 4.1-8.8 10-8.8 10s-8.8-5.9-8.8-10A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.8 2.3Z" /></svg>
     case 'lock':
       return <svg {...common}><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3" /></svg>
+    case 'location':
+      return <svg {...common}><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>
     case 'minus':
       return <svg {...common}><path d="M5 12h14" /></svg>
     case 'plus':
@@ -4142,7 +4145,8 @@ function Storefront() {
       )}
 
       <header className={`site-header${purchasePageOpen ? ' cart-page-header' : ''}`}>
-        <div className="site-brand-group">
+        <div className="site-header-main">
+          <div className="site-brand-group">
           <a
             className="wordmark"
             href={purchasePageOpen ? '/' : '#inicio'}
@@ -4151,30 +4155,8 @@ function Storefront() {
           >
             lúmina<span className="wordmark-star">✳</span>
           </a>
-          <button
-            className="country-switch"
-            type="button"
-            onClick={() => setCountrySelectionOpen(true)}
-            aria-label="País actual: Argentina. Cambiar país"
-            aria-haspopup="dialog"
-            aria-expanded={countrySelectionOpen}
-          >
-            <span aria-hidden="true">🇦🇷</span>
-            <span>Argentina</span>
-            <span className="country-switch-caret" aria-hidden="true" />
-          </button>
-        </div>
-        {!purchasePageOpen && (
-          <nav className="main-nav" aria-label="Categorías">
-            {categories.slice(1).map((category) => (
-              <button key={category} onClick={() => showCategory(category)}>
-                {category}
-              </button>
-            ))}
-            <a href="#novedades">Novedades</a>
-          </nav>
-        )}
-        <div className={`header-actions${mobileSearchOpen ? ' mobile-search-open' : ''}`}>
+          </div>
+          <div className={`header-actions${mobileSearchOpen ? ' mobile-search-open' : ''}`}>
           {isAdmin && (
             <button className="admin-shortcut" onClick={() => void openAdminPanel()} title="Abrir panel de administración">
               <Icon name="settings" size={16} /> Admin
@@ -4251,6 +4233,44 @@ function Storefront() {
             <Icon name="bag" />
             {cartCount > 0 && <span className="bag-count">{cartCount}</span>}
           </button>
+          </div>
+        </div>
+        <div className="site-header-secondary">
+          <button
+            className="country-switch"
+            type="button"
+            onClick={() => setCountrySelectionOpen(true)}
+            aria-label="Destino de envío: Argentina. Cambiar país"
+            aria-haspopup="dialog"
+            aria-expanded={countrySelectionOpen}
+          >
+            <Icon name="location" size={18} />
+            <span className="country-switch-copy"><small>Enviar a</small><strong>Argentina</strong></span>
+            <span className="country-switch-caret" aria-hidden="true" />
+          </button>
+          {!purchasePageOpen ? (
+            <nav className="main-nav" aria-label="Navegación de la tienda">
+              {categories.slice(1).map((category) => (
+                <button key={category} onClick={() => showCategory(category)}>
+                  {category}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('')
+                  setActiveCategory('Todo')
+                  setSaleOnly(true)
+                  window.requestAnimationFrame(() => document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' }))
+                }}
+              >
+                Ofertas
+              </button>
+              <a href="#novedades">Novedades</a>
+            </nav>
+          ) : (
+            <span className="header-delivery-note">Envíos dentro de Argentina</span>
+          )}
         </div>
       </header>
 
@@ -4331,10 +4351,73 @@ function Storefront() {
         </div>
       </section>
 
-      <section className="benefit-strip" aria-label="Beneficios">
-        <div><span className="benefit-icon" aria-hidden="true">$</span><span><strong>Envío sin cargo desde {money.format(FREE_SHIPPING_THRESHOLD_ARS)}</strong><small>El total se informa antes de pagar</small></span></div>
-        <div><span className="benefit-icon"><Icon name="lock" size={17} /></span><span><strong>Pago procesado por Mercado Pago</strong><small>La tienda no almacena datos de tarjeta</small></span></div>
-        <div><span className="benefit-icon">✓</span><span><strong>Opiniones verificadas</strong><small>Disponibles tras una compra aprobada</small></span></div>
+      <section className="shopping-shortcuts" aria-label="Atajos para comprar en Lúmina">
+        <button className="shopping-shortcut-card" type="button" onClick={() => setShoppingGuideOpen(true)}>
+          <span className="shopping-shortcut-icon"><Icon name="box" size={22} /></span>
+          <strong>Envío sin cargo</strong>
+          <small>En compras desde {money.format(FREE_SHIPPING_THRESHOLD_ARS)} dentro de Argentina.</small>
+          <span className="shopping-shortcut-action">Ver cómo funciona <Icon name="arrow" size={14} /></span>
+        </button>
+        <button
+          className="shopping-shortcut-card"
+          type="button"
+          onClick={() => (user ? setAccountOpen(true) : setAuthOpen(true))}
+        >
+          <span className="shopping-shortcut-icon"><Icon name="user" size={22} /></span>
+          <strong>Tu cuenta Lúmina</strong>
+          <small>Guardá favoritos y consultá tus compras desde un solo lugar.</small>
+          <span className="shopping-shortcut-action">{user ? 'Abrir mi cuenta' : 'Ingresar'} <Icon name="arrow" size={14} /></span>
+        </button>
+        <button className="shopping-shortcut-card" type="button" onClick={() => setShoppingGuideOpen(true)}>
+          <span className="shopping-shortcut-icon"><Icon name="lock" size={22} /></span>
+          <strong>Medios de pago</strong>
+          <small>Mercado Pago procesa el pago; Lúmina no guarda datos de tarjeta.</small>
+          <span className="shopping-shortcut-action">Conocer el proceso <Icon name="arrow" size={14} /></span>
+        </button>
+        <button
+          className="shopping-shortcut-card"
+          type="button"
+          onClick={() => {
+            setSearch('')
+            setActiveCategory('Todo')
+            setSaleOnly(true)
+            window.requestAnimationFrame(() => document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' }))
+          }}
+        >
+          <span className="shopping-shortcut-icon"><Icon name="sparkles" size={22} /></span>
+          <strong>Ofertas especiales</strong>
+          <small>Descubrí productos seleccionados con precio promocional.</small>
+          <span className="shopping-shortcut-action">Ver ofertas <Icon name="arrow" size={14} /></span>
+        </button>
+        <button
+          className="shopping-shortcut-card"
+          type="button"
+          onClick={() => document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' })}
+        >
+          <span className="shopping-shortcut-icon"><Icon name="check" size={22} /></span>
+          <strong>Opiniones verificadas</strong>
+          <small>Experiencias de personas con una compra aprobada.</small>
+          <span className="shopping-shortcut-action">Explorar productos <Icon name="arrow" size={14} /></span>
+        </button>
+        <button
+          className="shopping-shortcut-card"
+          type="button"
+          onClick={() => {
+            if (!user) {
+              setAuthOpen(true)
+              return
+            }
+            setCustomerOrdersLoading(true)
+            setCustomerOrdersError('')
+            setCustomerOrdersRefresh((current) => current + 1)
+            setCustomerOrdersPageOpen(true)
+          }}
+        >
+          <span className="shopping-shortcut-icon"><Icon name="bag" size={22} /></span>
+          <strong>Seguí tu compra</strong>
+          <small>Consultá el estado de tus pedidos desde tu cuenta.</small>
+          <span className="shopping-shortcut-action">{user ? 'Ver mis compras' : 'Ingresar para continuar'} <Icon name="arrow" size={14} /></span>
+        </button>
       </section>
 
       <section className="category-discovery section-wrap" aria-labelledby="category-discovery-title">
