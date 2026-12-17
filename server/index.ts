@@ -627,7 +627,8 @@ async function createMercadoPagoPreference(
   expiresAt: Date,
 ) {
   const accessToken = getMercadoPagoAccessToken()
-  if (!process.env.MERCADO_PAGO_WEBHOOK_SECRET) {
+  const webhookSecret = process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim()
+  if (mercadoPagoMode === 'production' && !webhookSecret) {
     throw new ApiError('Falta configurar la clave de notificaciones seguras de Mercado Pago.', 503)
   }
 
@@ -671,7 +672,9 @@ async function createMercadoPagoPreference(
           failure: returnUrl.toString(),
         },
         auto_return: 'approved',
-        notification_url: new URL('/api/payments/mercadopago/webhook', appUrl).toString(),
+        ...(webhookSecret
+          ? { notification_url: new URL('/api/payments/mercadopago/webhook', appUrl).toString() }
+          : {}),
         expires: true,
         expiration_date_from: new Date().toISOString(),
         expiration_date_to: expiresAt.toISOString(),
@@ -1291,8 +1294,8 @@ app.get('/api/health', (_request, response) => {
     emailTransport: getEmailTransport(),
     mercadoPagoMode,
     mercadoPagoConfigured: Boolean(
-      process.env.MERCADO_PAGO_ACCESS_TOKEN &&
-      process.env.MERCADO_PAGO_WEBHOOK_SECRET,
+      process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() &&
+      (mercadoPagoMode === 'sandbox' || process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim()),
     ),
   })
 })
@@ -1492,7 +1495,10 @@ app.post(
       const email = request.authenticatedUser?.email
       if (!email) throw new ApiError('La cuenta no tiene un email válido para iniciar el pago.', 400)
       getMercadoPagoAccessToken()
-      if (!process.env.MERCADO_PAGO_WEBHOOK_SECRET) {
+      if (
+        mercadoPagoMode === 'production' &&
+        !process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim()
+      ) {
         throw new ApiError('Falta configurar la clave de notificaciones seguras de Mercado Pago.', 503)
       }
       const { items, shipping } = readCheckoutRequest(request)
