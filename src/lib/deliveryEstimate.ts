@@ -48,6 +48,15 @@ export function isDateRangeOrdered(start: string, end: string): boolean {
     start <= end
 }
 
+export function isEstimatedDeliveryToday(
+  start: string | null,
+  end: string | null,
+  now = new Date(),
+): boolean {
+  const today = getArgentinaDateInputValue(now)
+  return start === today && end === today
+}
+
 /**
  * Presents a completed delivery from its recorded event time, never the stale
  * estimate that was set while the order was still in transit.

@@ -4,6 +4,7 @@ import {
   formatDeliveredAt,
   formatEstimatedDelivery,
   isDateRangeOrdered,
+  isEstimatedDeliveryToday,
 } from '../src/lib/deliveryEstimate.ts'
 
 const now = new Date('2026-10-06T15:00:00.000Z')
@@ -31,6 +32,13 @@ test('rejects delivery ranges whose start date is after the end date', () => {
   assert.equal(isDateRangeOrdered('2026-12-02', '2026-12-17'), true)
   assert.equal(isDateRangeOrdered('2026-12-17', '2026-12-02'), false)
   assert.equal(isDateRangeOrdered('', '2026-12-17'), false)
+})
+
+test('only promises delivery today when the estimate is exactly today', () => {
+  const today = '2026-10-06'
+  assert.equal(isEstimatedDeliveryToday(today, today, now), true)
+  assert.equal(isEstimatedDeliveryToday(today, '2026-10-07', now), false)
+  assert.equal(isEstimatedDeliveryToday(null, null, now), false)
 })
 
 test('shows the actual delivery date instead of a future estimate after delivery', () => {

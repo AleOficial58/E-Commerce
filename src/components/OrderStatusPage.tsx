@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import type { User } from 'firebase/auth'
 import type { CustomerOrderStatus, OrderMessage } from '../lib/commerceApi'
-import { formatDeliveredAt, formatEstimatedDelivery } from '../lib/deliveryEstimate'
+import {
+  formatDeliveredAt,
+  formatEstimatedDelivery,
+  isEstimatedDeliveryToday,
+} from '../lib/deliveryEstimate'
 import { showConfirmation } from '../lib/sweetAlert'
 import { ThemeToggleButton } from '../lib/theme'
 import { OrderMessages } from './OrderMessages'
@@ -73,7 +77,14 @@ function getStatusTitle(status: PaymentReturnStatus, order: CustomerOrderStatus 
   if (status === 'review') return 'Tu compra está en revisión'
   const stage = order ? getOrderFulfillmentStage(order) : ''
   if (stage === 'delivered') return '¡Tu pedido llegó!'
-  if (stage === 'out_for_delivery') return '¡Tu pedido llega hoy!'
+  if (stage === 'out_for_delivery') {
+    return order && isEstimatedDeliveryToday(
+      order.estimatedDeliveryStart,
+      order.estimatedDeliveryEnd,
+    )
+      ? '¡Tu pedido llega hoy!'
+      : 'Tu pedido está en reparto'
+  }
   if (stage === 'preparing') return 'Estamos preparando tu pedido'
   if (['international_transit', 'customs', 'in_argentina', 'local_transit'].includes(stage)) {
     return stage === 'customs'
