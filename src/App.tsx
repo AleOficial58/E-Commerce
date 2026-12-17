@@ -364,6 +364,10 @@ function getProductRouteId(): string {
   return match?.[1] ?? ''
 }
 
+function isCartRoute(): boolean {
+  return /^\/carrito\/?$/.test(window.location.pathname)
+}
+
 type AdminAccessibilitySettings = {
   textScale: 'normal' | 'large' | 'largest'
   highContrast: boolean
@@ -941,6 +945,171 @@ function ProductDetailPage({
   )
 }
 
+type CartPageProps = {
+  cartItems: { product: Product; quantity: number }[]
+  cartCount: number
+  cartTotal: number
+  estimatedShipping: number
+  storeLoading: boolean
+  onChangeQuantity: (productId: string, amount: number) => void
+  onRemove: (productId: string) => void
+  onCheckout: () => void
+  onContinueShopping: () => void
+}
+
+function CartPage({
+  cartItems,
+  cartCount,
+  cartTotal,
+  estimatedShipping,
+  storeLoading,
+  onChangeQuantity,
+  onRemove,
+  onCheckout,
+  onContinueShopping,
+}: CartPageProps) {
+  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD_ARS - cartTotal)
+  const shippingProgress = Math.min(100, (cartTotal / FREE_SHIPPING_THRESHOLD_ARS) * 100)
+
+  return (
+    <main className="cart-page" id="carrito">
+      <div className="cart-page-container">
+        <header className="cart-page-heading">
+          <div>
+            <span className="eyebrow section-eyebrow">MI COMPRA</span>
+            <h1>Tu carrito <span>({cartCount})</span></h1>
+            <p>Revisá tus productos antes de continuar al pago.</p>
+          </div>
+          <button className="cart-continue-shopping" type="button" onClick={onContinueShopping}>
+            Seguir comprando <Icon name="arrow" size={16} />
+          </button>
+        </header>
+
+        {cartItems.length === 0 ? (
+          <section className="cart-empty-page" aria-labelledby="cart-empty-title">
+            <span className="cart-empty-page-icon"><Icon name="bag" size={30} /></span>
+            <h2 id="cart-empty-title">Tu carrito está vacío</h2>
+            <p>Explorá la tienda y encontrá algo que te guste. Tus productos aparecerán acá.</p>
+            <button className="button button-dark" type="button" onClick={onContinueShopping}>
+              Volver a la página principal <Icon name="arrow" size={17} />
+            </button>
+          </section>
+        ) : (
+          <div className="cart-page-layout">
+            <section className="cart-page-items" aria-labelledby="cart-items-title">
+              <div className="cart-page-items-heading">
+                <h2 id="cart-items-title">Productos</h2>
+                <span>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</span>
+              </div>
+              {cartItems.map(({ product, quantity }) => {
+                const discountPercentage = getProductDiscountPercentage(product)
+                const maximum = Math.min(product.stock ?? 50, MAX_ORDER_QUANTITY)
+                return (
+                  <article className="cart-page-item" key={product.id}>
+                    <img className="cart-page-item-image" src={product.image} alt={product.name} />
+                    <div className="cart-page-item-info">
+                      <span className="cart-page-item-category">{product.category}</span>
+                      <h3>{product.name}</h3>
+                      <div className="cart-page-item-pricing">
+                        <strong>{money.format(product.price)}</strong>
+                        {discountPercentage !== null && product.originalPrice && (
+                          <>
+                            <del>{money.format(product.originalPrice)}</del>
+                            <span className="cart-page-discount">-{discountPercentage}%</span>
+                          </>
+                        )}
+                      </div>
+                      <span className="cart-page-item-availability">Disponibilidad sujeta a confirmación al pagar</span>
+                      <div className="cart-page-item-controls">
+                        <div className="quantity-control" aria-label={`Cantidad de ${product.name}`}>
+                          <button
+                            type="button"
+                            aria-label={`Quitar una unidad de ${product.name}`}
+                            onClick={() => onChangeQuantity(product.id, -1)}
+                            disabled={storeLoading || quantity <= 1}
+                          >
+                            <Icon name="minus" size={15} />
+                          </button>
+                          <span aria-live="polite">{quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={`Agregar una unidad de ${product.name}`}
+                            onClick={() => onChangeQuantity(product.id, 1)}
+                            disabled={storeLoading || quantity >= maximum}
+                          >
+                            <Icon name="plus" size={15} />
+                          </button>
+                        </div>
+                        <button
+                          className="cart-page-remove"
+                          type="button"
+                          onClick={() => onRemove(product.id)}
+                          disabled={storeLoading}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    </div>
+                    <div className="cart-page-line-total">
+                      <span>Subtotal</span>
+                      <strong>{money.format(product.price * quantity)}</strong>
+                    </div>
+                  </article>
+                )
+              })}
+              {storeLoading && <p className="cart-page-sync-status" role="status">Sincronizando los cambios de tu carrito…</p>}
+            </section>
+
+            <aside className="cart-page-summary" aria-labelledby="cart-summary-title">
+              <h2 id="cart-summary-title">Resumen de compra</h2>
+              <div className="cart-page-summary-line">
+                <span>Productos ({cartCount})</span>
+                <strong>{money.format(cartTotal)}</strong>
+              </div>
+              <div className="cart-page-summary-line">
+                <span>Envío estimado</span>
+                <strong>{estimatedShipping ? money.format(estimatedShipping) : 'Gratis'}</strong>
+              </div>
+              <div
+                className="cart-shipping-progress"
+                role="progressbar"
+                aria-label="Progreso para obtener envío gratis"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(shippingProgress)}
+              >
+                <span style={{ width: `${shippingProgress}%` }} />
+              </div>
+              <p className="cart-page-shipping-message">
+                {remainingForFreeShipping > 0
+                  ? `Sumá ${money.format(remainingForFreeShipping)} para obtener envío gratis.`
+                  : '¡Tu compra tiene envío gratis!'}
+              </p>
+              <div className="cart-page-grand-total">
+                <span>Total estimado</span>
+                <strong>{money.format(cartTotal + estimatedShipping)}</strong>
+              </div>
+              <small className="cart-page-total-note">El total y la disponibilidad se confirman antes de pagar.</small>
+              <button
+                className="button button-dark cart-page-checkout"
+                type="button"
+                onClick={onCheckout}
+                disabled={storeLoading}
+              >
+                Continuar al pago <Icon name="arrow" size={17} />
+              </button>
+              <div className="cart-page-secure-note">
+                <Icon name="lock" size={17} />
+                <span><strong>Pago seguro</strong><small>Mercado Pago procesa el pago. No guardamos datos de tarjeta.</small></span>
+              </div>
+            </aside>
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}
+
 type ProductCardProps = {
   product: Product
   summary: ReviewSummary
@@ -1088,7 +1257,7 @@ function Storefront() {
   const [reviewSummaries, setReviewSummaries] = useState<Record<string, ReviewSummary>>({})
   const [reviewSummaryError, setReviewSummaryError] = useState('')
   const [productRouteId, setProductRouteId] = useState(getProductRouteId)
-  const [cartOpen, setCartOpen] = useState(false)
+  const [cartPageOpen, setCartPageOpen] = useState(isCartRoute)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
@@ -1201,7 +1370,7 @@ function Storefront() {
   const storeReadyUid = useRef<string | null>(null)
   const notificationStore = useNotificationStore(user?.uid ?? null)
   const { addNotification } = notificationStore
-  const hasBlockingOverlay = authOpen || accountOpen || cartOpen || checkoutOpen ||
+  const hasBlockingOverlay = authOpen || accountOpen || checkoutOpen ||
     profileEditorOpen || shoppingGuideOpen
 
   useEffect(() => {
@@ -1224,6 +1393,7 @@ function Storefront() {
   useEffect(() => {
     const syncRoutes = () => {
       setProductRouteId(getProductRouteId())
+      setCartPageOpen(isCartRoute())
       setAdminOpen(window.location.pathname === '/admin')
     }
     window.addEventListener('popstate', syncRoutes)
@@ -2257,9 +2427,27 @@ function Storefront() {
     setProductRouteId('')
   }
 
+  function openCartPage() {
+    if (!isCartRoute()) {
+      window.history.pushState({ luminaCart: true }, '', '/carrito')
+    }
+    setProductRouteId('')
+    setCartPageOpen(true)
+    setAccountOpen(false)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  function returnToStorefront() {
+    if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
+      window.history.pushState({}, '', '/')
+    }
+    setProductRouteId('')
+    setCartPageOpen(false)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
   function openProductCart() {
-    closeProductDetails()
-    setCartOpen(true)
+    openCartPage()
   }
 
   function openLoginForReview() {
@@ -2515,7 +2703,6 @@ function Storefront() {
   }
 
   function startCheckout() {
-    setCartOpen(false)
     if (!user) {
       setNotice('Ingresá a tu cuenta para continuar con el pago.')
       setAuthMode('login')
@@ -3296,87 +3483,100 @@ function Storefront() {
   }
 
   return (
-    <div className="storefront-enter" role={adminOpen ? undefined : 'main'}>
-      <div
-        className="announcement"
-        role="region"
-        aria-label="Avisos de Lúmina"
-        aria-roledescription="carrusel"
-        onMouseEnter={() => setAnnouncementPaused(true)}
-        onMouseLeave={() => setAnnouncementPaused(false)}
-        onFocusCapture={() => setAnnouncementPaused(true)}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-            setAnnouncementPaused(false)
-          }
-        }}
-      >
-        <Icon name="sparkles" size={15} />
-        <p aria-live="polite" aria-atomic="true" key={announcementIndex}>{announcementMessages[announcementIndex]}</p>
-        <div className="announcement-controls">
-          <button
-            type="button"
-            aria-label="Aviso anterior"
-            onClick={() => setAnnouncementIndex((current) => (current + announcementMessages.length - 1) % announcementMessages.length)}
-          >
-            <Icon name="arrow" size={13} />
-          </button>
-          <span>{String(announcementIndex + 1).padStart(2, '0')} / {String(announcementMessages.length).padStart(2, '0')}</span>
-          <button
-            type="button"
-            aria-label="Siguiente aviso"
-            onClick={() => setAnnouncementIndex((current) => (current + 1) % announcementMessages.length)}
-          >
-            <Icon name="arrow" size={13} />
-          </button>
+    <div className="storefront-enter" role={adminOpen || cartPageOpen ? undefined : 'main'}>
+      {!cartPageOpen && (
+        <div
+          className="announcement"
+          role="region"
+          aria-label="Avisos de Lúmina"
+          aria-roledescription="carrusel"
+          onMouseEnter={() => setAnnouncementPaused(true)}
+          onMouseLeave={() => setAnnouncementPaused(false)}
+          onFocusCapture={() => setAnnouncementPaused(true)}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setAnnouncementPaused(false)
+            }
+          }}
+        >
+          <Icon name="sparkles" size={15} />
+          <p aria-live="polite" aria-atomic="true" key={announcementIndex}>{announcementMessages[announcementIndex]}</p>
+          <div className="announcement-controls">
+            <button
+              type="button"
+              aria-label="Aviso anterior"
+              onClick={() => setAnnouncementIndex((current) => (current + announcementMessages.length - 1) % announcementMessages.length)}
+            >
+              <Icon name="arrow" size={13} />
+            </button>
+            <span>{String(announcementIndex + 1).padStart(2, '0')} / {String(announcementMessages.length).padStart(2, '0')}</span>
+            <button
+              type="button"
+              aria-label="Siguiente aviso"
+              onClick={() => setAnnouncementIndex((current) => (current + 1) % announcementMessages.length)}
+            >
+              <Icon name="arrow" size={13} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      <header className="site-header">
-        <a className="wordmark" href="#inicio" aria-label="Lúmina, inicio">
+      <header className={`site-header${cartPageOpen ? ' cart-page-header' : ''}`}>
+        <a
+          className="wordmark"
+          href={cartPageOpen ? '/' : '#inicio'}
+          aria-label="Lúmina, inicio"
+          onClick={cartPageOpen ? (event) => { event.preventDefault(); returnToStorefront() } : undefined}
+        >
           lúmina<span className="wordmark-star">✳</span>
         </a>
-        <nav className="main-nav" aria-label="Categorías">
-          {categories.slice(1).map((category) => (
-            <button key={category} onClick={() => showCategory(category)}>
-              {category}
-            </button>
-          ))}
-          <a href="#novedades">Novedades</a>
-        </nav>
+        {!cartPageOpen && (
+          <nav className="main-nav" aria-label="Categorías">
+            {categories.slice(1).map((category) => (
+              <button key={category} onClick={() => showCategory(category)}>
+                {category}
+              </button>
+            ))}
+            <a href="#novedades">Novedades</a>
+          </nav>
+        )}
         <div className={`header-actions${mobileSearchOpen ? ' mobile-search-open' : ''}`}>
           {isAdmin && (
             <button className="admin-shortcut" onClick={() => void openAdminPanel()} title="Abrir panel de administración">
               <Icon name="settings" size={16} /> Admin
             </button>
           )}
-          <button
-            className="icon-button mobile-search-toggle"
-            type="button"
-            aria-label={mobileSearchOpen ? 'Cerrar búsqueda' : 'Buscar productos'}
-            aria-expanded={mobileSearchOpen}
-            aria-controls="mobile-product-search"
-            onClick={() => setMobileSearchOpen((current) => !current)}
-          >
-            <Icon name={mobileSearchOpen ? 'close' : 'search'} />
-          </button>
-          <label
-            className={`search-box${mobileSearchOpen ? ' mobile-search-box-open' : ''}`}
-            id="mobile-product-search"
-          >
-            <Icon name="search" size={19} />
-            <input
-              ref={searchInputRef}
-              aria-label="Buscar productos"
-              placeholder="¿Qué estás buscando?"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setMobileSearchOpen(false)
-              }}
-            />
-            <kbd>Ctrl/⌘ K</kbd>
-          </label>
+          {!cartPageOpen && (
+            <>
+              <button
+                className="icon-button mobile-search-toggle"
+                type="button"
+                aria-label={mobileSearchOpen ? 'Cerrar búsqueda' : 'Buscar productos'}
+                aria-expanded={mobileSearchOpen}
+                aria-controls="mobile-product-search"
+                onClick={() => setMobileSearchOpen((current) => !current)}
+              >
+                <Icon name={mobileSearchOpen ? 'close' : 'search'} />
+              </button>
+              <label
+                className={`search-box${mobileSearchOpen ? ' mobile-search-box-open' : ''}`}
+                id="mobile-product-search"
+              >
+                <Icon name="search" size={19} />
+                <input
+                  ref={searchInputRef}
+                  aria-label="Buscar productos"
+                  placeholder="¿Qué estás buscando?"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setMobileSearchOpen(false)
+                  }}
+                />
+                <kbd>Ctrl/⌘ K</kbd>
+              </label>
+            </>
+          )}
           <NotificationCenter
             notifications={notificationStore.notifications}
             loading={notificationStore.loading}
@@ -3407,8 +3607,13 @@ function Storefront() {
           </button>
           <button
             className="icon-button bag-button"
-            aria-label={cartCount ? `Abrir carrito, ${cartCount} productos` : 'Abrir carrito, vacío'}
-            onClick={() => setCartOpen(true)}
+            aria-label={cartPageOpen
+              ? `Estás en el carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`
+              : cartCount
+                ? `Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`
+                : 'Abrir carrito, vacío'}
+            aria-current={cartPageOpen ? 'page' : undefined}
+            onClick={openCartPage}
           >
             <Icon name="bag" />
             {cartCount > 0 && <span className="bag-count">{cartCount}</span>}
@@ -3416,6 +3621,20 @@ function Storefront() {
         </div>
       </header>
 
+      {cartPageOpen ? (
+        <CartPage
+          cartItems={cartItems}
+          cartCount={cartCount}
+          cartTotal={cartTotal}
+          estimatedShipping={estimatedShipping}
+          storeLoading={storeLoading}
+          onChangeQuantity={changeQuantity}
+          onRemove={(productId) => changeQuantity(productId, -(cart[productId] ?? 0))}
+          onCheckout={startCheckout}
+          onContinueShopping={returnToStorefront}
+        />
+      ) : (
+        <>
       <section className="hero" id="inicio">
         <div className="hero-copy">
           <span className="eyebrow"><span className="eyebrow-dot" /> ACCESORIOS · SELECCIÓN LÚMINA</span>
@@ -3627,6 +3846,8 @@ function Storefront() {
         </div>
         <div className="footer-bottom"><span>© {copyrightYear} Lúmina. Todos los derechos reservados.</span><span>Selección Lúmina <b>✳</b></span></div>
       </footer>
+        </>
+      )}
 
       {notice && <div className="toast" role="status"><Icon name="check" size={18} />{notice}</div>}
 
@@ -3760,7 +3981,7 @@ function Storefront() {
             )}
             {storeLoading && <p className="account-sync-status"><span className="sync-indicator" aria-hidden="true" />Estamos sincronizando tus favoritos y tu carrito…</p>}
             <div className="account-shortcuts">
-              <button onClick={() => { setAccountOpen(false); setCartOpen(true) }}>
+              <button onClick={openCartPage}>
                 <Icon name="bag" size={19} /><span><strong>Mi carrito</strong><small>{cartCount} {cartCount === 1 ? 'producto' : 'productos'}</small></span><Icon name="arrow" size={16} />
               </button>
               <div className="account-favorite-count">
@@ -4494,37 +4715,6 @@ function Storefront() {
           </section>
         </div>,
         document.body,
-      )}
-
-      {cartOpen && (
-        <div className="drawer-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false) }}>
-          <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
-            <div className="drawer-heading">
-              <div><span className="eyebrow section-eyebrow">TU SELECCIÓN</span><h2 id="cart-title">Carrito <span>({cartCount})</span></h2></div>
-              <button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Cerrar carrito"><Icon name="close" /></button>
-            </div>
-            {cartItems.length ? (
-              <>
-                <div className="cart-list">{cartItems.map(({ product, quantity }) => (
-                  <article className="cart-item" key={product.id}>
-                    <img src={product.image} alt="" />
-                    <div className="cart-item-details"><span>{product.category}</span><h3>{product.name}</h3><strong>{money.format(product.price)}</strong><div className="quantity-control"><button aria-label={`Quitar una unidad de ${product.name}`} onClick={() => changeQuantity(product.id, -1)} disabled={storeLoading}><Icon name="minus" size={15} /></button><span>{quantity}</span><button aria-label={`Agregar una unidad de ${product.name}`} onClick={() => changeQuantity(product.id, 1)} disabled={storeLoading || quantity >= Math.min(product.stock ?? 50, MAX_ORDER_QUANTITY)}><Icon name="plus" size={15} /></button></div></div>
-                  </article>
-                ))}</div>
-                <div className="cart-summary">
-                  <div><span>Subtotal</span><strong>{money.format(cartTotal)}</strong></div>
-                  <div><span>Envío estimado</span><strong>{estimatedShipping ? money.format(estimatedShipping) : 'Gratis'}</strong></div>
-                  <small>El pago seguro se realiza en Mercado Pago.</small>
-                  <button className="button button-dark checkout-button" onClick={startCheckout}>
-                    Continuar con mi compra <Icon name="arrow" size={17} />
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="empty-cart"><span><Icon name="bag" size={30} /></span><h3>Tu carrito está vacío</h3><p>Explorá el catálogo y agregá los productos que quieras comprar.</p><button className="button button-dark" onClick={() => { setCartOpen(false); document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' }) }}>Explorar productos <Icon name="arrow" size={17} /></button></div>
-            )}
-          </aside>
-        </div>
       )}
 
       {shoppingGuideOpen && (
