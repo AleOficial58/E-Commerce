@@ -8110,9 +8110,12 @@ html[data-theme='dark'] {
     padding: 7px 10px;
   }
 
-  .site-header > .wordmark {
+  .site-header > .site-brand-group {
     grid-column: 1;
     grid-row: 1;
+  }
+
+  .site-header > .site-brand-group > .wordmark {
     font-size: 24px;
   }
 
@@ -10254,9 +10257,12 @@ html[data-theme='dark'] .product-related-card {
     padding: 7px 10px;
   }
 
-  .site-header > .wordmark {
+  .site-header > .site-brand-group {
     grid-column: 1;
     grid-row: 1;
+  }
+
+  .site-header > .site-brand-group > .wordmark {
     font-size: 25px;
   }
 
