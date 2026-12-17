@@ -5110,7 +5110,6 @@ function Storefront() {
                               startInput instanceof HTMLInputElement &&
                               endInput instanceof HTMLInputElement
                             ) {
-                              endInput.min = startInput.value
                               if (
                                 startInput.value &&
                                 endInput.value &&
@@ -5232,7 +5231,6 @@ function Storefront() {
                                         name="estimatedDeliveryEnd"
                                         type="date"
                                         defaultValue={order.estimatedDeliveryEnd ?? ''}
-                                        min={order.estimatedDeliveryStart ?? undefined}
                                         required
                                       />
                                     </label>
