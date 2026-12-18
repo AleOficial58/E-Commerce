@@ -60,6 +60,7 @@ import {
 import { loadAdminWishlistCounts, uploadAdminProductImage } from './lib/adminProductApi'
 import { AuthActionPage } from './components/AuthActionPage'
 import { AdminSalesReport } from './components/AdminSalesReport'
+import { AdminOrderDetailPage, type AdminShipmentFeedback } from './components/admin/AdminOrderDetailPage'
 import { CustomerOrdersPage } from './components/CustomerOrdersPage'
 import { OrderStatusPage } from './components/OrderStatusPage'
 import { OrderMessages } from './components/OrderMessages'
@@ -77,6 +78,7 @@ import {
   STANDARD_SHIPPING_COST_ARS,
 } from './lib/shipping'
 import { getOrderStatusLabel, getPaymentStatusLabel } from './lib/orderLabels'
+import { getAdminOrderIdFromPath, getAdminOrderRoute, isAdminRoute } from './lib/adminRoutes'
 import { ThemeToggleButton } from './lib/theme'
 import { showConfirmation } from './lib/sweetAlert'
 import './App.css'
@@ -1852,11 +1854,14 @@ function Storefront() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [adminAccessStatus, setAdminAccessStatus] = useState<'checking' | 'admin' | 'not-admin' | 'error'>('checking')
   const [adminAccessError, setAdminAccessError] = useState('')
-  const [adminOpen, setAdminOpen] = useState(() => window.location.pathname === '/admin')
+  const [adminOpen, setAdminOpen] = useState(() => isAdminRoute(window.location.pathname))
   const [adminTab, setAdminTab] = useState<'orders' | 'sales' | 'products' | 'categories' | 'reviews' | 'access'>('orders')
   const [adminAccessibility, setAdminAccessibility] = useState(readAdminAccessibilitySettings)
   const [adminOrders, setAdminOrders] = useState<AdminOrder[]>([])
-  const [adminLoading, setAdminLoading] = useState(false)
+  const [selectedAdminOrderId, setSelectedAdminOrderId] = useState(
+    () => getAdminOrderIdFromPath(window.location.pathname),
+  )
+  const [adminLoading, setAdminLoading] = useState(() => isAdminRoute(window.location.pathname))
   const [adminRefundVerificationBusy, setAdminRefundVerificationBusy] = useState('')
   const [adminWishlistCounts, setAdminWishlistCounts] = useState<Record<string, number>>({})
   const [adminWishlistLoading, setAdminWishlistLoading] = useState(false)
@@ -1953,7 +1958,7 @@ function Storefront() {
   }, [adminAccessibility])
 
   useEffect(() => {
-    if (window.location.pathname !== '/admin' || authLoading || adminAccessStatus === 'checking') return
+    if (!isAdminRoute(window.location.pathname) || authLoading || adminAccessStatus === 'checking') return
     if (!isAdmin) window.location.replace('/')
   }, [adminAccessStatus, authLoading, isAdmin])
 
@@ -1963,7 +1968,8 @@ function Storefront() {
       setCartPageOpen(isCartRoute())
       setCheckoutPageOpen(isCheckoutRoute())
       setCartMiniOpen(false)
-      setAdminOpen(window.location.pathname === '/admin')
+      setAdminOpen(isAdminRoute(window.location.pathname))
+      setSelectedAdminOrderId(getAdminOrderIdFromPath(window.location.pathname))
     }
     window.addEventListener('popstate', syncRoutes)
     return () => window.removeEventListener('popstate', syncRoutes)
@@ -2440,7 +2446,7 @@ function Storefront() {
   }, [hasBlockingOverlay])
 
   useEffect(() => {
-    if (!adminOpen || !isAdmin) return
+    if (!adminOpen || !isAdmin || selectedAdminOrderId) return
     const appRoot = document.getElementById('root')
     const previousInert = appRoot?.inert ?? false
     const previousOverflow = document.body.style.overflow
@@ -2456,7 +2462,7 @@ function Storefront() {
       if (adminPreviousFocus.current?.isConnected) adminPreviousFocus.current.focus()
       adminPreviousFocus.current = null
     }
-  }, [adminOpen, isAdmin])
+  }, [adminOpen, isAdmin, selectedAdminOrderId])
 
   async function refreshCatalog() {
     const { db, firestoreSdk } = await getFirebaseServices()
@@ -2493,8 +2499,9 @@ function Storefront() {
             setAdminAccessStatus(currentUser ? 'checking' : 'not-admin')
             setAdminAccessError('')
             knownAdminOrderIds.current = null
-            const adminRouteRequested = window.location.pathname === '/admin'
+            const adminRouteRequested = isAdminRoute(window.location.pathname)
             setAdminOpen(adminRouteRequested)
+            setSelectedAdminOrderId(getAdminOrderIdFromPath(window.location.pathname))
             if (adminRouteRequested) {
               setAuthOpen(false)
               setAccountOpen(false)
@@ -3167,7 +3174,7 @@ function Storefront() {
       setStoreReadyForUid(null)
       setUser(authenticatedUser)
       setAuthOpen(false)
-      const adminRouteRequested = window.location.pathname === '/admin'
+      const       adminRouteRequested = isAdminRoute(window.location.pathname)
       setAccountOpen(!adminRouteRequested)
       if (adminRouteRequested) setAdminOpen(true)
       setNotice(
@@ -3778,21 +3785,6 @@ function Storefront() {
       await updateAdminOrderStatus(user, orderId, status)
       const orders = await loadAdminOrders(user)
       setAdminOrders(orders)
-      setAdminShipmentTypes((current) => {
-        const next = { ...current }
-        delete next[orderId]
-        return next
-      })
-      setAdminShipmentStages((current) => {
-        const next = { ...current }
-        delete next[orderId]
-        return next
-      })
-      setAdminShipmentFeedback((current) => {
-        const next = { ...current }
-        delete next[orderId]
-        return next
-      })
       setNotice('Se actualizó el estado del pedido.')
     } catch (error) {
       console.error('No se pudo actualizar el pedido desde administración.')
@@ -3816,7 +3808,11 @@ function Storefront() {
     }
   }
 
-  async function handleAdminShipmentSave(event: FormEvent<HTMLFormElement>, orderId: string) {
+  async function handleAdminShipmentSave(
+    event: FormEvent<HTMLFormElement>,
+    orderId: string,
+    setFeedback: (feedback: AdminShipmentFeedback) => void,
+  ) {
     event.preventDefault()
     if (!user || !isAdmin || adminShipmentBusy) return
     const formData = new FormData(event.currentTarget)
@@ -3845,26 +3841,20 @@ function Storefront() {
       (estimateMode !== 'none' && estimateMode !== 'range' && estimateMode !== 'today' && estimateMode !== 'date') ||
       !isShipmentStageForType(shipmentStage, shipmentType)
     ) {
-      setAdminShipmentFeedback((current) => ({
-        ...current,
-        [orderId]: {
-          kind: 'error',
-          message: 'Revisá el tipo de envío y elegí una etapa disponible para ese envío.',
-        },
-      }))
+      setFeedback({
+        kind: 'error',
+        message: 'Revisá el tipo de envío y elegí una etapa disponible para ese envío.',
+      })
       return
     }
     if (
       estimateMode === 'range' &&
       !isDateRangeOrdered(estimatedDeliveryStart, estimatedDeliveryEnd)
     ) {
-      setAdminShipmentFeedback((current) => ({
-        ...current,
-        [orderId]: {
-          kind: 'error',
-          message: 'La fecha “Desde” debe ser igual o anterior a “Hasta”.',
-        },
-      }))
+      setFeedback({
+        kind: 'error',
+        message: 'La fecha “Desde” debe ser igual o anterior a “Hasta”.',
+      })
       return
     }
     const shipment: AdminShipmentUpdate = {
@@ -3879,46 +3869,21 @@ function Storefront() {
     }
     setAdminShipmentBusy(orderId)
     setAdminError('')
-    setAdminShipmentFeedback((current) => {
-      const next = { ...current }
-      delete next[orderId]
-      return next
-    })
+    setFeedback(null)
     try {
       await updateAdminShipment(user, orderId, shipment)
       setAdminOrders(await loadAdminOrders(user))
-      setAdminShipmentTypes((current) => {
-        const next = { ...current }
-        delete next[orderId]
-        return next
+      setFeedback({
+        kind: 'success',
+        message: 'Seguimiento guardado. Los cambios ya están disponibles para el cliente.',
       })
-      setAdminShipmentStages((current) => {
-        const next = { ...current }
-        delete next[orderId]
-        return next
-      })
-      setAdminDeliveryEstimateModes((current) => {
-        const next = { ...current }
-        delete next[orderId]
-        return next
-      })
-      setAdminShipmentFeedback((current) => ({
-        ...current,
-        [orderId]: {
-          kind: 'success',
-          message: 'Seguimiento guardado. Los cambios ya están disponibles para el cliente.',
-        },
-      }))
       setNotice('Se actualizó el estado y el seguimiento del pedido.')
     } catch (error) {
       console.error('No se pudo actualizar el seguimiento del pedido.', error)
-      setAdminShipmentFeedback((current) => ({
-        ...current,
-        [orderId]: {
-          kind: 'error',
-          message: error instanceof Error ? error.message : 'No se pudo actualizar el seguimiento.',
-        },
-      }))
+      setFeedback({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'No se pudo actualizar el seguimiento.',
+      })
     } finally {
       setAdminShipmentBusy('')
     }
@@ -3981,9 +3946,10 @@ function Storefront() {
   async function openAdminPanel() {
     setAdminLoading(true)
     setAdminError('')
-    if (window.location.pathname !== '/admin') {
+    if (!isAdminRoute(window.location.pathname)) {
       window.history.pushState({ luminaAdmin: true }, '', '/admin')
     }
+    setSelectedAdminOrderId(getAdminOrderIdFromPath(window.location.pathname))
     if (adminTab === 'reviews') {
       setAdminReviewMediaLoading(true)
       setAdminReviewMediaRefresh((current) => current + 1)
@@ -3997,9 +3963,26 @@ function Storefront() {
     }
   }
 
+  function navigateAdminTab(tab: typeof adminTab) {
+    if (getAdminOrderIdFromPath(window.location.pathname)) {
+      window.history.replaceState({ luminaAdmin: true }, '', '/admin')
+      setSelectedAdminOrderId(null)
+    }
+    setAdminTab(tab)
+    setAdminError('')
+  }
+
+  function returnToAdminOrders() {
+    window.history.replaceState({ luminaAdmin: true }, '', '/admin')
+    setSelectedAdminOrderId(null)
+    setAdminTab('orders')
+    setAdminError('')
+  }
+
   function closeAdminPanel() {
     window.history.replaceState({}, '', '/')
     setAdminOpen(false)
+    setSelectedAdminOrderId(null)
     setProductRouteId('')
   }
 
@@ -4060,6 +4043,54 @@ function Storefront() {
       `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`,
     )
     setPaymentReturnOrderId('')
+  }
+
+  if (adminOpen && selectedAdminOrderId && user && isAdmin) {
+    const selectedOrder = adminOrders.find((order) => order.id === selectedAdminOrderId)
+    if (selectedOrder) {
+      return (
+        <main
+          className="admin-order-detail-shell"
+          data-admin-text={adminAccessibility.textScale}
+          data-admin-contrast={adminAccessibility.highContrast ? 'high' : 'normal'}
+          data-admin-motion={adminAccessibility.reduceMotion ? 'reduced' : 'full'}
+          data-admin-focus={adminAccessibility.visibleFocus ? 'visible' : 'standard'}
+          data-admin-density={adminAccessibility.compactLayout ? 'compact' : 'comfortable'}
+        >
+          <AdminOrderDetailPage
+            order={selectedOrder}
+            user={user}
+            adminError={adminError}
+            shipmentBusy={adminShipmentBusy === selectedOrder.id}
+            refundVerificationBusy={adminRefundVerificationBusy === selectedOrder.id}
+            onBack={returnToAdminOrders}
+            onOrderStatus={(status) => void handleAdminOrderStatus(selectedOrder.id, status)}
+            onVerifyRefund={() => void handleAdminRefundVerification(selectedOrder.id)}
+            onShipmentSave={handleAdminShipmentSave}
+          />
+        </main>
+      )
+    }
+
+    return (
+      <main
+        className="admin-order-detail-shell"
+        data-admin-text={adminAccessibility.textScale}
+        data-admin-contrast={adminAccessibility.highContrast ? 'high' : 'normal'}
+        data-admin-motion={adminAccessibility.reduceMotion ? 'reduced' : 'full'}
+        data-admin-focus={adminAccessibility.visibleFocus ? 'visible' : 'standard'}
+        data-admin-density={adminAccessibility.compactLayout ? 'compact' : 'comfortable'}
+      >
+        <p className="admin-order-detail-loading" role={adminLoading ? 'status' : 'alert'}>
+        {adminLoading
+          ? 'Cargando el pedido…'
+          : adminError || 'No se encontró este pedido o no tenés acceso.'}
+        </p>
+        <button className="admin-order-back" type="button" onClick={returnToAdminOrders}>
+          <span aria-hidden="true">←</span> Todos los pedidos
+        </button>
+      </main>
+    )
   }
 
   if (paymentReturnOrderId && user) {
@@ -4963,12 +4994,12 @@ function Storefront() {
                 <div className="admin-sidebar-section">
                   <span className="admin-sidebar-label">TIENDA</span>
                   <nav className="admin-tabs" aria-label="Secciones de administración">
-                    <button aria-current={adminTab === 'orders' ? 'page' : undefined} className={adminTab === 'orders' ? 'active' : ''} onClick={() => setAdminTab('orders')}><Icon name="bag" size={17} /> <span>Pedidos</span><b>{adminOrders.length}</b></button>
-                    <button aria-current={adminTab === 'sales' ? 'page' : undefined} className={adminTab === 'sales' ? 'active' : ''} onClick={() => { setAdminError(''); setAdminTab('sales') }}><Icon name="chart" size={17} /> <span>Reportes</span></button>
-                    <button aria-current={adminTab === 'reviews' ? 'page' : undefined} className={adminTab === 'reviews' ? 'active' : ''} onClick={() => { setAdminError(''); setAdminReviewMediaLoading(true); setAdminProductReviewsLoading(true); setAdminReviewMediaCursor(''); setAdminProductReviewsCursor(''); setAdminReviewMediaRefresh((current) => current + 1); setAdminTab('reviews') }}><Icon name="sparkles" size={17} /> <span>Opiniones</span><b>{adminProductReviews.length}</b></button>
-                    <button aria-current={adminTab === 'products' ? 'page' : undefined} className={adminTab === 'products' ? 'active' : ''} onClick={() => setAdminTab('products')}><Icon name="box" size={17} /> <span>Productos</span><b>{catalog.filter((product) => product.active !== false).length}</b></button>
-                    <button aria-current={adminTab === 'categories' ? 'page' : undefined} className={adminTab === 'categories' ? 'active' : ''} onClick={() => { setAdminCategoryError(''); setAdminTab('categories') }}><Icon name="box" size={17} /> <span>Categorías</span><b>{categories.length - 1}</b></button>
-                    <button aria-current={adminTab === 'access' ? 'page' : undefined} className={adminTab === 'access' ? 'active' : ''} onClick={() => setAdminTab('access')}><Icon name="user" size={17} /> <span>Accesos</span></button>
+                    <button aria-current={adminTab === 'orders' ? 'page' : undefined} className={adminTab === 'orders' ? 'active' : ''} onClick={() => navigateAdminTab('orders')}><Icon name="bag" size={17} /> <span>Pedidos</span><b>{adminOrders.length}</b></button>
+                    <button aria-current={adminTab === 'sales' ? 'page' : undefined} className={adminTab === 'sales' ? 'active' : ''} onClick={() => navigateAdminTab('sales')}><Icon name="chart" size={17} /> <span>Reportes</span></button>
+                    <button aria-current={adminTab === 'reviews' ? 'page' : undefined} className={adminTab === 'reviews' ? 'active' : ''} onClick={() => { navigateAdminTab('reviews'); setAdminReviewMediaLoading(true); setAdminProductReviewsLoading(true); setAdminReviewMediaCursor(''); setAdminProductReviewsCursor(''); setAdminReviewMediaRefresh((current) => current + 1) }}><Icon name="sparkles" size={17} /> <span>Opiniones</span><b>{adminProductReviews.length}</b></button>
+                    <button aria-current={adminTab === 'products' ? 'page' : undefined} className={adminTab === 'products' ? 'active' : ''} onClick={() => navigateAdminTab('products')}><Icon name="box" size={17} /> <span>Productos</span><b>{catalog.filter((product) => product.active !== false).length}</b></button>
+                    <button aria-current={adminTab === 'categories' ? 'page' : undefined} className={adminTab === 'categories' ? 'active' : ''} onClick={() => { navigateAdminTab('categories'); setAdminCategoryError('') }}><Icon name="box" size={17} /> <span>Categorías</span><b>{categories.length - 1}</b></button>
+                    <button aria-current={adminTab === 'access' ? 'page' : undefined} className={adminTab === 'access' ? 'active' : ''} onClick={() => navigateAdminTab('access')}><Icon name="user" size={17} /> <span>Accesos</span></button>
                   </nav>
                 </div>
                 <details className="admin-accessibility" open>
@@ -5075,12 +5106,25 @@ function Storefront() {
                 {adminOrders.length ? adminOrders.map((order) => (
                   <article className="admin-order-card" key={order.id}>
                     <div className="admin-order-heading">
-                      <div><span className="admin-order-id">Pedido {order.id.slice(0, 8).toLocaleUpperCase('es-AR')}</span><small>{order.createdAt?._seconds ? new Date(order.createdAt._seconds * 1000).toLocaleString('es-AR') : 'Pedido reciente'}</small></div>
+                      <div>
+                        <span className="admin-order-id" id={`admin-order-title-${order.id}`}>
+                          Pedido {order.id.slice(0, 8).toLocaleUpperCase('es-AR')}
+                        </span>
+                        <small>{order.createdAt?._seconds ? new Date(order.createdAt._seconds * 1000).toLocaleString('es-AR') : 'Pedido reciente'}</small>
+                      </div>
                       <span className={`admin-order-status status-${order.status}`}>{getOrderStatusLabel(order.status)}</span>
                     </div>
                     <div className="admin-order-customer"><strong>{order.customerName}</strong><span>{order.customerEmail}</span><span>{order.shipping.address}{order.shipping.apartment ? `, ${order.shipping.apartment}` : ''}, {order.shipping.city}, {order.shipping.province} {order.shipping.postalCode}</span></div>
                     <div className="admin-order-items">{order.items.map((item) => <div key={item.id}><span>{item.quantity} × {item.name}</span><strong>{money.format(item.lineTotal)}</strong></div>)}</div>
                     <div className="admin-order-total"><span>{getPaymentStatusLabel(order.paymentStatus)} · envío {order.shippingCost ? money.format(order.shippingCost) : 'gratis'}</span><strong>{money.format(order.total)}</strong></div>
+                    <a
+                      className="admin-order-open"
+                      href={getAdminOrderRoute(order.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Abrir pedido en una pestaña nueva <Icon name="arrow" size={15} />
+                    </a>
                     {order.paymentStatus === 'approved' &&
                       order.status !== 'cancellation_refund_pending' && (
                       <details className="admin-shipment-editor">
@@ -5127,7 +5171,14 @@ function Storefront() {
                               return next
                             })
                           }}
-                          onSubmit={(event) => void handleAdminShipmentSave(event, order.id)}
+                          onSubmit={(event) => void handleAdminShipmentSave(event, order.id, (feedback) => {
+                            setAdminShipmentFeedback((current) => {
+                              const next = { ...current }
+                              if (feedback) next[order.id] = feedback
+                              else delete next[order.id]
+                              return next
+                            })
+                          })}
                         >
                           <p className="admin-shipment-editor-intro">
                             Podés elegir cualquier etapa, incluso una anterior, para corregir inconvenientes. El historial conserva cada actualización.

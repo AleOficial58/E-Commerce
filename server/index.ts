@@ -6,9 +6,10 @@ import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app'
+import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth, type DecodedIdToken, type UserRecord } from 'firebase-admin/auth'
 import { FieldPath, FieldValue, Timestamp, getFirestore, type DocumentReference } from 'firebase-admin/firestore'
+import { parseFirebaseServiceAccountJson } from './firebaseCredentials.js'
 import {
   isValidProductDocumentId,
   MAX_ORDER_QUANTITY,
@@ -56,6 +57,7 @@ class ApiError extends Error {
 
 const projectId = process.env.FIREBASE_PROJECT_ID
 const mercadoPagoMode = process.env.MERCADO_PAGO_MODE ?? 'sandbox'
+const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
 if (!['sandbox', 'production'].includes(mercadoPagoMode)) {
   throw new Error('MERCADO_PAGO_MODE debe ser sandbox o production.')
 }
@@ -63,16 +65,20 @@ const appUrl = new URL(
   process.env.PUBLIC_APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173',
 )
 const googleCredentialsAvailable = Boolean(
-  (process.env.GOOGLE_APPLICATION_CREDENTIALS &&
-    existsSync(process.env.GOOGLE_APPLICATION_CREDENTIALS)) ||
+  serviceAccountJson?.trim() ||
+    (process.env.GOOGLE_APPLICATION_CREDENTIALS &&
+      existsSync(process.env.GOOGLE_APPLICATION_CREDENTIALS)) ||
     process.env.K_SERVICE ||
     process.env.GOOGLE_CLOUD_PROJECT,
 )
 const firebaseConfigured = Boolean(projectId && googleCredentialsAvailable)
+const firebaseCredential = serviceAccountJson?.trim()
+  ? cert(parseFirebaseServiceAccountJson(serviceAccountJson, projectId))
+  : applicationDefault()
 const firebaseApp =
   getApps()[0] ??
   initializeApp({
-    credential: applicationDefault(),
+    credential: firebaseCredential,
     ...(projectId ? { projectId } : {}),
   })
 const firebaseAuth = getAuth(firebaseApp)

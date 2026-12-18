@@ -12092,6 +12092,388 @@ html[data-theme='dark'] .customer-order-tabs button.is-active {
   transition: box-shadow .2s, transform .2s, border-color .2s;
 }
 
+.admin-main .admin-order-card .admin-order-customer > span:nth-of-type(2),
+.admin-main .admin-order-card .admin-order-items,
+.admin-main .admin-order-card .admin-shipment-editor,
+.admin-main .admin-order-card .admin-order-messages,
+.admin-main .admin-order-card > .admin-order-action {
+  display: none;
+}
+
+.admin-main .admin-order-card .admin-order-total {
+  margin-top: 12px;
+}
+
+.admin-order-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  border: 1px solid var(--admin-line);
+  border-radius: 999px;
+  background: var(--admin-surface);
+  color: var(--admin-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-order-open {
+  width: 100%;
+  margin-top: 12px;
+  text-decoration: none;
+}
+
+.admin-order-open:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--admin-accent) 48%, transparent);
+  outline-offset: 3px;
+}
+
+.admin-order-detail-shell {
+  --admin-page: #f4f3f0;
+  --admin-surface: #fff;
+  --admin-surface-muted: #faf9f7;
+  --admin-ink: #25272d;
+  --admin-muted: #727680;
+  --admin-line: #e4e4e1;
+  --admin-accent: #6d5264;
+  --admin-accent-soft: #f1eaf0;
+  min-height: 100vh;
+  padding: clamp(18px, 5vw, 64px);
+  color: var(--admin-ink);
+  background:
+    radial-gradient(ellipse at 96% 0, color-mix(in srgb, var(--admin-accent-soft) 38%, transparent), transparent 35%),
+    var(--admin-page);
+  font-size: calc(16px * var(--admin-font-scale, 1));
+}
+
+.admin-order-detail-shell[data-admin-text='large'] {
+  --admin-font-scale: 1.08;
+}
+
+.admin-order-detail-shell[data-admin-text='largest'] {
+  --admin-font-scale: 1.16;
+}
+
+.admin-order-detail-shell[data-admin-contrast='high'] {
+  --admin-line: #716b70;
+  --admin-muted: #4a454a;
+}
+
+.admin-order-detail-shell[data-admin-density='compact'] {
+  --admin-detail-gap: 12px;
+}
+
+.admin-order-detail-shell[data-admin-density='comfortable'] {
+  --admin-detail-gap: 20px;
+}
+
+.admin-order-detail-shell[data-admin-motion='reduced'] *,
+.admin-order-detail-shell[data-admin-motion='reduced'] *::before,
+.admin-order-detail-shell[data-admin-motion='reduced'] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: .01ms !important;
+  transition-duration: .01ms !important;
+}
+
+.admin-order-detail-shell .admin-order-detail-page {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+}
+
+.admin-order-detail-loading {
+  width: min(1120px, 100%);
+  margin: 0 auto 20px;
+  color: var(--admin-ink);
+}
+
+.admin-order-detail-page {
+  display: grid;
+  gap: var(--admin-detail-gap, 20px);
+}
+
+.admin-order-detail-toolbar,
+.admin-order-detail-heading,
+.admin-order-detail-card,
+.admin-order-refund-panel {
+  border: 1px solid var(--admin-line);
+  border-radius: 22px;
+  background: var(--admin-surface);
+  box-shadow: var(--admin-shadow, 0 12px 36px rgb(36 32 35 / 5%));
+}
+
+.admin-order-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+}
+
+.admin-order-back {
+  border: 0;
+  padding: 8px 0;
+  color: var(--admin-accent);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-order-detail-hint,
+.admin-order-detail-heading p,
+.admin-order-detail-section-heading p {
+  color: var(--admin-muted);
+}
+
+.admin-order-detail-hint {
+  font-size: 13px;
+}
+
+.admin-order-detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(22px, 4vw, 38px);
+}
+
+.admin-order-detail-heading h3 {
+  margin: 7px 0;
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: -.04em;
+}
+
+.admin-order-detail-heading .admin-order-status {
+  padding: 9px 13px;
+  font-size: 12px;
+}
+
+.admin-order-detail-page .admin-order-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid var(--admin-line);
+  border-radius: 999px;
+  padding: 10px 16px;
+  color: var(--admin-accent);
+  background: var(--admin-surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-order-detail-page .admin-order-action:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.admin-order-detail-heading p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-order-detail-kicker {
+  color: var(--admin-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+
+.admin-order-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.admin-order-detail-card {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.admin-order-detail-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-order-detail-section-heading > span,
+.admin-order-detail-messages summary > span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.admin-order-detail-section-heading h4,
+.admin-order-refund-panel h4 {
+  margin: 3px 0 5px;
+  font-size: 18px;
+}
+
+.admin-order-detail-section-heading p,
+.admin-order-refund-panel p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.admin-order-shipping-details,
+.admin-order-detail-totals {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.admin-order-shipping-details > div,
+.admin-order-detail-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.admin-order-shipping-details dt,
+.admin-order-detail-totals dt {
+  color: var(--admin-muted);
+}
+
+.admin-order-shipping-details dd,
+.admin-order-detail-totals dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.admin-order-shipping-details a {
+  color: var(--admin-accent);
+}
+
+.admin-order-detail-items {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-order-detail-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--admin-line);
+}
+
+.admin-order-detail-totals {
+  padding-top: 15px;
+  border-top: 1px solid var(--admin-line);
+}
+
+.admin-order-grand-total {
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-line);
+  color: var(--admin-ink);
+  font-weight: 800;
+}
+
+.admin-order-workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-order-shipment-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-order-shipment-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--admin-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-order-shipment-form input,
+.admin-order-shipment-form select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: var(--admin-ink);
+  background: var(--admin-surface-muted);
+  font: inherit;
+}
+
+.admin-order-form-full {
+  grid-column: 1 / -1;
+}
+
+.admin-order-estimate-hint {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-order-refund-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px;
+  border-color: color-mix(in srgb, var(--admin-accent) 28%, var(--admin-line));
+}
+
+.admin-order-refund-panel span {
+  display: block;
+  margin-top: 10px;
+  color: var(--admin-muted);
+}
+
+.admin-order-detail-messages summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.admin-order-detail-page :focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--admin-accent) 52%, transparent);
+  outline-offset: 3px;
+}
+
+html[data-theme='dark'] .admin-order-detail-shell {
+  --admin-page: #15191e;
+  --admin-surface: #1e242b;
+  --admin-surface-muted: #20272f;
+  --admin-ink: #f1f2f4;
+  --admin-muted: #a7adb7;
+  --admin-line: #343c47;
+  --admin-accent: #c4a8ba;
+  --admin-accent-soft: #302833;
+}
+
+html[data-theme='dark'] .admin-order-detail-shell[data-admin-contrast='high'] {
+  --admin-line: #a7adb7;
+  --admin-muted: #d3d6db;
+}
+
 .admin-main .admin-order-card:hover {
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--admin-accent) 25%, var(--admin-line));
@@ -12273,6 +12655,26 @@ html[data-theme='dark'] .admin-main .admin-order-total {
   .admin-main .admin-shipment-editor {
     padding: 10px 13px;
     border-radius: 19px;
+  }
+
+  .admin-order-detail-shell {
+    padding: 12px;
+  }
+
+  .admin-order-detail-toolbar,
+  .admin-order-detail-heading,
+  .admin-order-refund-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-order-detail-grid,
+  .admin-order-shipment-form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-order-form-full {
+    grid-column: auto;
   }
 }
 

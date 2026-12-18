@@ -97,7 +97,7 @@ Cliente o administrador
   │                                  ├─ Mercado Pago ──── checkout, conciliación y reembolsos
   │                                  ├─ Cloudinary ────── imágenes y adjuntos moderados
   │                                  └─ SMTP/Brevo ────── verificación y recuperación
-  └─ Render sirve la SPA y la API en el mismo origen
+  └─ Railway (o Render) sirve la SPA y la API en el mismo origen
 ```
 
 La aplicación obtiene un ID token de Firebase y lo envía como `Authorization: Bearer` en las solicitudes protegidas. Express verifica el token y vuelve a comprobar el rol Admin en Firestore; no confía en un rol enviado por el navegador. Las llamadas directas del navegador a Firestore quedan restringidas por [`firestore.rules`](./firestore.rules). Mercado Pago confirma pagos mediante webhook firmado y consulta servidor-a-servidor, no mediante el parámetro de retorno del navegador.
@@ -186,9 +186,9 @@ Categorías y parte del perfil, carrito y favoritos se gestionan directamente de
 | Variables | Dónde | Uso |
 | --- | --- | --- |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` | Cliente (`.env.local`/Render) | Configuración pública de la app web Firebase; queda en el bundle. No son credenciales administrativas. |
-| `FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` | Servidor (`.env.server`/Render Secret Files) | Proyecto y credenciales de Firebase Admin; la clave JSON nunca va al cliente ni a Git. En hosting con identidad de servicio puede usarse Application Default Credentials. |
+| `FIREBASE_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_SERVICE_ACCOUNT_JSON` | Servidor (`.env.server`/Railway Variables/Render Secret Files) | Proyecto y credenciales de Firebase Admin; la clave JSON nunca va al cliente ni a Git. En hosting con identidad de servicio puede usarse Application Default Credentials. |
 | `ADMIN_EMAILS` | Servidor | Lista separada por comas para inicializar administradores de confianza. |
-| `PUBLIC_APP_URL`, `PORT`, `NODE_ENV` | Servidor/plataforma | Origen para enlaces y retornos, puerto y modo de ejecución. Render también aporta `RENDER_EXTERNAL_URL`. |
+| `PUBLIC_APP_URL`, `PORT`, `NODE_ENV` | Servidor/plataforma | Origen para enlaces y retornos, puerto y modo de ejecución. Render también aporta `RENDER_EXTERNAL_URL`; Railway permite construirlo desde `RAILWAY_PUBLIC_DOMAIN`. |
 | `MERCADO_PAGO_MODE`, `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET`, `MERCADO_PAGO_ALLOW_PRODUCTION` | Servidor | Checkout y verificación. Se inicia en `sandbox`; producción requiere habilitación explícita adicional. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Servidor | Cargas privadas de imágenes/medios. Nunca usar prefijo `VITE_`. |
 | `BREVO_API_KEY`, `EMAIL_FROM` | Servidor, opcional | Envío por Brevo, con prioridad sobre SMTP. |
@@ -306,7 +306,7 @@ El sistema se integra con **4 grupos de APIs externas** y usa **7 plataformas/pr
 | Mercado Pago API y webhooks | Preferencias de Checkout Pro, consulta de pagos, confirmación firmada y reembolsos. | Esencial para pagos en línea. |
 | Cloudinary API/CDN | Fotos y videos privados de opiniones, vistas previas para moderación y entrega tras aprobación. | Opcional; solo adjuntos. Texto y compras no dependen de esta integración. |
 | Brevo API **o** un proveedor SMTP | Envío de correos de verificación y recuperación. Render puede usar Brevo; SMTP es compatible con otros proveedores y desarrollo local. | Se requiere un transporte de correo configurado para enviar mensajes. |
-| Render | Ejecución del backend Express y publicación de la tienda. | Plataforma de hosting del despliegue configurado. |
+| Railway / Render | Ejecución del backend Express y publicación de la tienda. | Plataforma de hosting; Railway es la alternativa prevista al servicio gratuito de Render. |
 | Google Fonts | Carga de las familias tipográficas Manrope y DM Sans. | Presentación; el contenido y las compras no dependen de sus APIs. |
 | Unsplash | Imágenes remotas del catálogo de demostración y piezas editoriales. Las publicaciones propias pueden usar URLs HTTPS públicas. | Recursos visuales externos; no es un backend de imágenes de usuarios. |
 
@@ -372,7 +372,20 @@ Los productos de ejemplo conservan su catálogo inicial y comienzan con un stock
 
 El panel revisa pedidos nuevos mientras está abierto y muestra el cliente, la entrega, los artículos, los totales y el estado. Al cerrar o recargar el panel, los pedidos siguen guardados en Firestore.
 
-## Probar en Render (versión de prueba)
+## Desplegar en Railway
+
+La aplicación se ejecuta como un único servicio Node: Railpack construye React y Express sirve `dist/` y la API `/api` desde el mismo dominio. Railway despliega los commits de GitHub, por lo que los cambios que todavía estén solo en tu copia local no aparecerán hasta subirlos.
+
+1. En Railway, elegí **New Project → Deploy from GitHub repo** y conectá `AleOficial58/E-Commerce`, usando la rama `master`. Elegí un plan que te resulte adecuado antes de confirmar: revisá el precio y los límites vigentes de [Railway](https://railway.com/pricing); no habilites recursos pagos sin revisar el consumo esperado.
+2. En la configuración del servicio, usá `npm ci --include=dev && npm run build` como **Build Command**, `npm start` como **Start Command** y `/api/health` como **Healthcheck Path**. Incluir dependencias de desarrollo en la instalación es necesario porque el script de arranque usa `tsx`.
+3. En **Variables**, cargá las cinco variables públicas de la aplicación Firebase Web (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`) y las variables de servidor `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` y `ADMIN_EMAILS`. El valor de `FIREBASE_SERVICE_ACCOUNT_JSON` es el JSON completo de la clave de Firebase Admin; guardalo como variable secreta y no lo pegues en Git, tickets ni chats. El proyecto de la cuenta de servicio debe coincidir con `FIREBASE_PROJECT_ID` y `VITE_FIREBASE_PROJECT_ID`.
+4. Mantené `MERCADO_PAGO_MODE=sandbox` y agregá `MERCADO_PAGO_ACCESS_TOKEN`; `MERCADO_PAGO_WEBHOOK_SECRET` es opcional en sandbox. Para imágenes, correo u otras integraciones, agregá solo las variables opcionales necesarias (`CLOUDINARY_*`, `BREVO_API_KEY`/`EMAIL_FROM` o `SMTP_*`). No pongas secretos en variables `VITE_*`.
+5. Generá un dominio público para el servicio y definí `PUBLIC_APP_URL` como `https://${{RAILWAY_PUBLIC_DOMAIN}}`. Una vez publicado, agregá el hostname de Railway en **Firebase Authentication → Authorized domains** y confirmá que las reglas e índices de Firestore estén desplegados.
+6. Cambiá la URL de notificaciones de Mercado Pago a `https://TU-DOMINIO.up.railway.app/api/payments/mercadopago/webhook`, con el secreto de firma correspondiente. Probá `https://TU-DOMINIO.up.railway.app/api/health`; verificá que `firebaseAdminConfigured` sea `true` y que el checkout siga en sandbox.
+
+Los cambios desplegados desde GitHub pueden iniciar automáticamente un nuevo deploy. No actives pagos productivos durante esta migración; se debe revisar el dominio, Firebase, notificaciones y el flujo de compra antes de considerar producción. Para más detalles sobre secretos, [variables en Railway](https://docs.railway.com/variables) pueden ser multilínea y están disponibles durante build y ejecución.
+
+## Probar en Render (versión anterior)
 
 El archivo [`render.yaml`](./render.yaml) define un único servicio web gratuito para pruebas. Render instala las dependencias, compila React y arranca Express; Express sirve `dist/` y la API `/api` desde el mismo dominio. El checkout permanece deshabilitado hasta configurar las credenciales sandbox de Mercado Pago.
 
