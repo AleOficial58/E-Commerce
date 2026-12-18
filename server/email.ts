@@ -4,7 +4,7 @@ import nodemailer, { type Transporter } from 'nodemailer'
 export type EmailKind = 'verifyEmail' | 'resetPassword'
 
 const appUrl = new URL(
-  process.env.PUBLIC_APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173',
+  process.env.PUBLIC_APP_URL ?? 'http://localhost:5173',
 )
 const smtpPort = Number(process.env.SMTP_PORT ?? 587)
 const brevoApiKey = process.env.BREVO_API_KEY

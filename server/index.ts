@@ -62,7 +62,7 @@ if (!['sandbox', 'production'].includes(mercadoPagoMode)) {
   throw new Error('MERCADO_PAGO_MODE debe ser sandbox o production.')
 }
 const appUrl = new URL(
-  process.env.PUBLIC_APP_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:5173',
+  process.env.PUBLIC_APP_URL ?? 'http://localhost:5173',
 )
 const googleCredentialsAvailable = Boolean(
   serviceAccountJson?.trim() ||
@@ -1254,7 +1254,7 @@ function handleError(error: unknown, _request: Request, response: Response, _nex
   if (['ETIMEDOUT', 'ESOCKET', 'ECONNECTION', 'ECONNECTIONTIMEDOUT'].includes(code)) {
     console.error('Se agotó el tiempo de espera de SMTP.', code)
     response.status(503).json({
-      error: 'El servidor de correo no respondió a tiempo. En Render, probá la API de Brevo con BREVO_API_KEY en vez de SMTP.',
+      error: 'El servidor de correo no respondió a tiempo. Probá la API HTTPS de Brevo con BREVO_API_KEY en vez de SMTP.',
     })
     return
   }
@@ -1498,7 +1498,7 @@ app.post(
       if (!email) throw new ApiError('La cuenta no tiene un email válido para iniciar el pago.', 400)
       if (isLocalMercadoPagoReturnUrl(appUrl)) {
         throw new ApiError(
-          'Mercado Pago no admite localhost como URL de retorno. Configurá PUBLIC_APP_URL con un dominio público HTTPS (Render o un túnel) y abrí la tienda desde ese mismo dominio.',
+          'Mercado Pago no admite localhost como URL de retorno. Configurá PUBLIC_APP_URL con un dominio público HTTPS o un túnel, y abrí la tienda desde ese mismo dominio.',
           503,
           'mp_local_return_url',
         )

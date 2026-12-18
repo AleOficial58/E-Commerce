@@ -51,7 +51,7 @@ test('rechaza hosts locales en las URLs de retorno de Mercado Pago, no dominios 
   for (const url of [
     'https://lumina-example.ngrok-free.app',
     'https://localhost.example.com',
-    'https://lumina.onrender.com',
+    'https://lumina.example.com',
   ]) {
     assert.equal(isLocalMercadoPagoReturnUrl(new URL(url)), false, url)
   }
