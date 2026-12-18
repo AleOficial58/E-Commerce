@@ -411,10 +411,11 @@ export function createCheckoutPreference(
   user: User,
   items: CheckoutLine[],
   shipping: ShippingAddress,
+  idempotencyKey: string,
 ): Promise<CheckoutPreference> {
   return apiRequest(user, '/api/payments/mercadopago/preference', {
     method: 'POST',
-    body: { items, shipping },
+    body: { items, shipping, idempotencyKey },
   })
 }
 

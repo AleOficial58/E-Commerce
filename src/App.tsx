@@ -1798,6 +1798,20 @@ function ProductRail({
   )
 }
 
+function AdminRouteStatus({ message, isError = false }: { message: string; isError?: boolean }) {
+  return (
+    <main className="admin-entry-shell">
+      <section className="admin-entry-card" role={isError ? 'alert' : 'status'} aria-live="polite">
+        <span className="admin-entry-mark" aria-hidden="true">L</span>
+        <span className="admin-order-detail-kicker">LÚMINA · ADMIN</span>
+        <h1>Administración</h1>
+        <p>{message}</p>
+        {!isError && <span className="admin-entry-spinner" aria-hidden="true" />}
+      </section>
+    </main>
+  )
+}
+
 function Storefront() {
   const [activeCategory, setActiveCategory] = useState('Todo')
   const [search, setSearch] = useState('')
@@ -1925,6 +1939,8 @@ function Storefront() {
   const shoppingGuideDialogRef = useRef<HTMLElement>(null)
   const adminDashboardRef = useRef<HTMLElement>(null)
   const adminPreviousFocus = useRef<HTMLElement | null>(null)
+  const checkoutAttemptRef = useRef<{ fingerprint: string; idempotencyKey: string } | null>(null)
+  const checkoutInFlightRef = useRef(false)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const cartFeedbackTimeout = useRef<number | null>(null)
   const knownAdminOrderIds = useRef<Set<string> | null>(null)
@@ -3377,7 +3393,7 @@ function Storefront() {
   }
 
   async function handleMercadoPagoCheckout() {
-    if (!user || checkoutBusy) return
+    if (!user || checkoutBusy || checkoutInFlightRef.current) return
     if (cartItems.length === 0) {
       setCheckoutError('Tu carrito está vacío. Agregá algún producto antes de continuar.')
       return
@@ -3388,23 +3404,44 @@ function Storefront() {
       setCheckoutError('Alguna cantidad de tu carrito supera el stock disponible o el máximo de 20 unidades por producto. Ajustala antes de continuar.')
       return
     }
+    const checkoutItems = cartItems.map(({ product, quantity }) => ({
+      productId: product.id,
+      expectedPrice: product.price,
+      quantity,
+    }))
+    const attemptFingerprint = JSON.stringify({
+      userId: user.uid,
+      items: [...checkoutItems].sort((left, right) => left.productId.localeCompare(right.productId)),
+      shipping: checkoutShipping,
+    })
+    if (checkoutAttemptRef.current?.fingerprint !== attemptFingerprint) {
+      checkoutAttemptRef.current = {
+        fingerprint: attemptFingerprint,
+        idempotencyKey: window.crypto.randomUUID(),
+      }
+    }
+    const idempotencyKey = checkoutAttemptRef.current.idempotencyKey
+    checkoutInFlightRef.current = true
     setCheckoutBusy(true)
     setCheckoutError('')
     try {
       const result = await createCheckoutPreference(
         user,
-        cartItems.map(({ product, quantity }) => ({
-          productId: product.id,
-          expectedPrice: product.price,
-          quantity,
-        })),
+        checkoutItems,
         checkoutShipping,
+        idempotencyKey,
       )
       setCustomerProfile(checkoutShipping)
       setCustomerProfileDraft(checkoutShipping)
       window.location.assign(result.checkoutUrl)
     } catch (error) {
       console.error('No se pudo iniciar el checkout de Mercado Pago.')
+      if (
+        error instanceof CommerceApiError &&
+        (error.code === 'checkout_attempt_closed' || error.code === 'checkout_key_reused')
+      ) {
+        checkoutAttemptRef.current = null
+      }
       if (error instanceof CommerceApiError && error.code === 'price_changed') {
         try {
           await refreshCatalog()
@@ -3418,6 +3455,7 @@ function Storefront() {
       }
     } finally {
       setCheckoutBusy(false)
+      checkoutInFlightRef.current = false
     }
   }
 
@@ -4043,6 +4081,18 @@ function Storefront() {
       `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`,
     )
     setPaymentReturnOrderId('')
+  }
+
+  if (isAdminRoute(window.location.pathname)) {
+    if (!firebaseReady) {
+      return <AdminRouteStatus message="No se pudo iniciar Firebase. Revisá la configuración antes de continuar." isError />
+    }
+    if (authLoading || adminAccessStatus === 'checking') {
+      return <AdminRouteStatus message="Verificando la sesión y los permisos de administración…" />
+    }
+    if (!user || !isAdmin) {
+      return <AdminRouteStatus message="No encontramos una sesión de administrador. Volviendo a la tienda…" isError />
+    }
   }
 
   if (adminOpen && selectedAdminOrderId && user && isAdmin) {

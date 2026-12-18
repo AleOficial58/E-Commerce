@@ -30,6 +30,11 @@ import {
   shipmentStages,
 } from '../src/lib/shipment.js'
 import {
+  createCheckoutOrderId,
+  getCheckoutRequestFingerprint,
+  isReusableCheckoutAttempt,
+} from './checkoutIdempotency.js'
+import {
   EmailDeliveryError,
   getActionCodeSettings,
   getEmailTransport,
@@ -58,7 +63,7 @@ class ApiError extends Error {
 const projectId = process.env.FIREBASE_PROJECT_ID
 const mercadoPagoMode = process.env.MERCADO_PAGO_MODE ?? 'sandbox'
 const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON
-if (!['sandbox', 'production'].includes(mercadoPagoMode)) {
+if (mercadoPagoMode !== 'sandbox' && mercadoPagoMode !== 'production') {
   throw new Error('MERCADO_PAGO_MODE debe ser sandbox o production.')
 }
 const appUrl = new URL(
@@ -595,6 +600,47 @@ type OrderLineItem = {
   lineTotal: number
 }
 
+type MercadoPagoPreferenceItem = Pick<
+  OrderLineItem,
+  'id' | 'name' | 'price' | 'quantity' | 'lineTotal'
+>
+
+function readStoredCheckoutItems(value: unknown): MercadoPagoPreferenceItem[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new ApiError('No pudimos recuperar los artículos de tu intento de pago.', 500)
+  }
+
+  return value.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      throw new ApiError('No pudimos recuperar los artículos de tu intento de pago.', 500)
+    }
+    const item = entry as Record<string, unknown>
+    if (
+      typeof item.id !== 'string' ||
+      typeof item.name !== 'string' ||
+      typeof item.price !== 'number' ||
+      !Number.isSafeInteger(item.price) ||
+      item.price <= 0 ||
+      typeof item.quantity !== 'number' ||
+      !Number.isSafeInteger(item.quantity) ||
+      item.quantity < 1 ||
+      item.quantity > MAX_ORDER_QUANTITY ||
+      typeof item.lineTotal !== 'number' ||
+      !Number.isSafeInteger(item.lineTotal) ||
+      item.lineTotal !== item.price * item.quantity
+    ) {
+      throw new ApiError('No pudimos recuperar los artículos de tu intento de pago.', 500)
+    }
+    return {
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      quantity: item.quantity,
+      lineTotal: item.lineTotal,
+    }
+  })
+}
+
 type MercadoPagoPayment = {
   id: number | string
   external_reference?: string | null
@@ -624,7 +670,7 @@ function getMercadoPagoAccessToken(): string {
 async function createMercadoPagoPreference(
   orderId: string,
   customerEmail: string,
-  items: OrderLineItem[],
+  items: MercadoPagoPreferenceItem[],
   total: number,
   expiresAt: Date,
 ) {
@@ -1490,7 +1536,6 @@ app.post(
   requireFirebaseServices,
   requireUser,
   async (request, response, next) => {
-    let orderId = ''
     try {
       const uid = request.authenticatedUser?.uid
       if (!uid) throw new ApiError('Iniciá sesión antes de confirmar el pedido.', 401)
@@ -1510,14 +1555,89 @@ app.post(
       ) {
         throw new ApiError('Falta configurar la clave de notificaciones seguras de Mercado Pago.', 503)
       }
+      const requestKey = request.body?.idempotencyKey
+      if (
+        requestKey !== undefined &&
+        (typeof requestKey !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(requestKey))
+      ) {
+        throw new ApiError('No pudimos validar este intento de pago. Volvé a intentarlo.', 400)
+      }
+      const idempotencyKey = typeof requestKey === 'string' ? requestKey : randomUUID()
       const { items, shipping } = readCheckoutRequest(request)
+      const requestFingerprint = getCheckoutRequestFingerprint(items, shipping)
       await expirePendingOrders()
 
-      const orderRef = firestore.collection('orders').doc()
-      orderId = orderRef.id
+      const orderRef = firestore.collection('orders').doc(
+        createCheckoutOrderId(uid, idempotencyKey),
+      )
       const productRefs = items.map(({ productId }) => firestore.doc(`products/${productId}`))
       const customerProfileRef = firestore.doc(`users/${uid}`)
       const reservation = await firestore.runTransaction(async (transaction) => {
+        const existingOrderSnapshot = await transaction.get(orderRef)
+        if (existingOrderSnapshot.exists) {
+          const existingOrder = existingOrderSnapshot.data() ?? {}
+          if (
+            existingOrder.userId !== uid ||
+            existingOrder.checkoutRequestFingerprint !== requestFingerprint
+          ) {
+            throw new ApiError(
+              'Este intento de pago ya está asociado a otros datos. Iniciá un nuevo intento.',
+              409,
+              'checkout_key_reused',
+            )
+          }
+          const expiresAt = existingOrder.expiresAt instanceof Timestamp
+            ? existingOrder.expiresAt.toDate()
+            : null
+          if (!isReusableCheckoutAttempt({
+            userId: existingOrder.userId,
+            checkoutRequestFingerprint: existingOrder.checkoutRequestFingerprint,
+            paymentMode: existingOrder.paymentMode,
+            paymentStatus: existingOrder.paymentStatus,
+            status: existingOrder.status,
+            inventoryHeld: existingOrder.inventoryHeld,
+            expiresAt,
+          }, uid, requestFingerprint, mercadoPagoMode, new Date())) {
+            throw new ApiError(
+              'Este pedido ya se pagó o venció. Revisá tus compras antes de iniciar otro pago.',
+              409,
+              'checkout_attempt_closed',
+            )
+          }
+          const lineItems = readStoredCheckoutItems(existingOrder.items)
+          const subtotal = existingOrder.subtotal
+          const shippingCost = existingOrder.shippingCost
+          const total = existingOrder.total
+          if (
+            typeof subtotal !== 'number' ||
+            !Number.isSafeInteger(subtotal) ||
+            typeof shippingCost !== 'number' ||
+            !Number.isSafeInteger(shippingCost) ||
+            typeof total !== 'number' ||
+            !Number.isSafeInteger(total) ||
+            subtotal !== lineItems.reduce((sum, item) => sum + item.lineTotal, 0) ||
+            shippingCost !== calculateShippingCost(subtotal) ||
+            total !== subtotal + shippingCost ||
+            !expiresAt
+          ) {
+            throw new ApiError('No pudimos recuperar los datos de tu intento de pago.', 500)
+          }
+          return {
+            lineItems,
+            subtotal,
+            shippingCost,
+            total,
+            expiresAt,
+            reused: true,
+            paymentPreferenceId: typeof existingOrder.paymentPreferenceId === 'string'
+              ? existingOrder.paymentPreferenceId
+              : null,
+            checkoutUrl: typeof existingOrder.paymentCheckoutUrl === 'string'
+              ? existingOrder.paymentCheckoutUrl
+              : null,
+          }
+        }
+
         const [snapshots, customerProfileSnapshot] = await Promise.all([
           Promise.all(productRefs.map((reference) => transaction.get(reference))),
           transaction.get(customerProfileRef),
@@ -1607,29 +1727,45 @@ app.post(
           inventoryHeld: true,
           expiresAt,
           paymentMode: mercadoPagoMode,
+          checkoutRequestFingerprint: requestFingerprint,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         })
-        return { subtotal, shippingCost, total, expiresAt, lineItems }
+        return {
+          subtotal,
+          shippingCost,
+          total,
+          expiresAt,
+          lineItems,
+          reused: false,
+          paymentPreferenceId: null,
+          checkoutUrl: null,
+        }
       })
-      let preference: { id: string; checkoutUrl: string }
-      try {
-        preference = await createMercadoPagoPreference(
-          orderRef.id,
-          email,
-          reservation.lineItems,
-          reservation.total,
-          reservation.expiresAt,
-        )
-      } catch (error) {
-        await releaseOrderInventory(orderRef.id, 'preference_failed', 'payment_failed')
-        throw error
+      if (reservation.checkoutUrl && reservation.paymentPreferenceId) {
+        response.status(200).json({
+          orderId: orderRef.id,
+          checkoutUrl: reservation.checkoutUrl,
+          total: reservation.total,
+          expiresAt: reservation.expiresAt.toISOString(),
+          paymentMode: mercadoPagoMode,
+        })
+        return
       }
+
+      const preference = await createMercadoPagoPreference(
+        orderRef.id,
+        email,
+        reservation.lineItems,
+        reservation.total,
+        reservation.expiresAt,
+      )
       await orderRef.update({
         paymentPreferenceId: preference.id,
+        paymentCheckoutUrl: preference.checkoutUrl,
         updatedAt: FieldValue.serverTimestamp(),
       })
-      response.status(201).json({
+      response.status(reservation.reused ? 200 : 201).json({
         orderId: orderRef.id,
         checkoutUrl: preference.checkoutUrl,
         total: reservation.total,
@@ -1637,13 +1773,6 @@ app.post(
         paymentMode: mercadoPagoMode,
       })
     } catch (error) {
-      if (orderId) {
-        try {
-          await releaseOrderInventory(orderId, 'preference_failed', 'payment_failed')
-        } catch (releaseError) {
-          console.error('No se pudo liberar el stock reservado después de un error de pago.', errorCode(releaseError) || 'unknown_error')
-        }
-      }
       next(error)
     }
   },
