@@ -3409,40 +3409,67 @@ html[data-theme='dark'] .auth-action-footer b {
   color: var(--muted);
 }
 
-.payment-network--visa {
+.payment-network-name {
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.payment-network--visa .payment-network-name,
+.payment-network--cabal .payment-network-name {
+  display: none;
+}
+
+.payment-brand-mark {
+  min-width: 28px;
+  height: 20px;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.payment-brand-mark svg {
+  width: 34px;
+  height: 22px;
+  display: block;
+}
+
+.payment-brand-mark--visa {
   color: #1a3b8f;
   font-size: 13px;
   font-style: italic;
-  font-weight: 850;
   letter-spacing: -.06em;
 }
 
-.payment-network--mastercard {
-  gap: 5px;
-  color: #292929;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: -.025em;
+.payment-brand-mark--american-express {
+  padding: 0 3px;
+  background: #1473b9;
+  color: #fff;
+  font-size: 8px;
 }
 
-.mastercard-mark {
-  width: 25px;
-  display: inline-flex;
-  align-items: center;
+.payment-brand-mark--naranja-x {
+  color: #e85c24;
+  font-size: 11px;
 }
 
-.mastercard-mark i {
-  width: 15px;
-  height: 15px;
-  display: block;
+.payment-brand-mark--cabal {
+  color: #163f78;
+  font-size: 8px;
+  font-style: italic;
+}
+
+.payment-brand-mark--mercado-pago {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: #eb001b;
-}
-
-.mastercard-mark i + i {
-  margin-left: -6px;
-  background: #f79e1b;
-  mix-blend-mode: multiply;
+  background: #e5f7fc;
+  color: #007eb5;
+  font-size: 9px;
 }
 
 .payment-methods-options > small {
@@ -3450,6 +3477,24 @@ html[data-theme='dark'] .auth-action-footer b {
   color: var(--muted);
   font-size: 10px;
   line-height: 1.45;
+}
+
+.order-purchase-summary .order-payment-method {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.order-payment-method .payment-brand-mark {
+  width: 30px;
+  min-width: 30px;
+  height: 22px;
+}
+
+.order-payment-method-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .payment-benefits-note {

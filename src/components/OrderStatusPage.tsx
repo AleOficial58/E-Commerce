@@ -8,7 +8,9 @@ import {
 } from '../lib/deliveryEstimate'
 import { showConfirmation } from '../lib/sweetAlert'
 import { ThemeToggleButton } from '../lib/theme'
+import { getPaymentBrand } from '../lib/paymentBrands'
 import { OrderMessages } from './OrderMessages'
+import { PaymentBrandMark } from './PaymentBrandLogo'
 
 type PaymentReturnStatus = 'checking' | 'approved' | 'pending' | 'failed' | 'review' | 'error'
 
@@ -188,6 +190,7 @@ export function OrderStatusPage({
     switch (order?.paymentMethodId?.toLocaleLowerCase('es-AR')) {
       case 'master':
       case 'mastercard':
+      case 'debmaster':
         return 'Mastercard'
       case 'visa':
       case 'debvisa':
@@ -200,15 +203,19 @@ export function OrderStatusPage({
         return 'Cabal'
       case 'maestro':
         return 'Maestro'
+      case 'account_money':
+        return 'Dinero en cuenta'
       default:
         return order?.paymentMethodId || 'Mercado Pago'
     }
   })()
+  const paymentBrand = getPaymentBrand(order?.paymentMethodId) ??
+    (order?.paymentMethodId ? null : 'mercado-pago')
   const paymentTypeName = order?.paymentTypeId === 'credit_card'
     ? 'Crédito'
     : order?.paymentTypeId === 'debit_card'
       ? 'Débito'
-      : order?.paymentTypeId === 'account_money'
+      : order?.paymentTypeId === 'account_money' && order.paymentMethodId !== 'account_money'
         ? 'Dinero en cuenta'
         : ''
   const showPurchaseCelebration = !detailMode &&
@@ -643,13 +650,16 @@ export function OrderStatusPage({
               {(order?.paymentStatus === 'approved' || order?.paymentStatus === 'refunded') && (
                 <div>
                   <dt>Medio de pago</dt>
-                  <dd>
-                    {paymentMethodName}
-                    {order.paymentCardLastFourDigits
-                      ? ` terminada en ${order.paymentCardLastFourDigits}`
-                      : ''}
-                    {paymentTypeName ? ` · ${paymentTypeName}` : ''}
-                    {' · Mercado Pago'}
+                  <dd className="order-payment-method">
+                    {paymentBrand && <PaymentBrandMark brand={paymentBrand} />}
+                    <span className="order-payment-method-copy">
+                      {paymentMethodName}
+                      {order.paymentCardLastFourDigits
+                        ? ` terminada en ${order.paymentCardLastFourDigits}`
+                        : ''}
+                      {paymentTypeName ? ` · ${paymentTypeName}` : ''}
+                      {' · Mercado Pago'}
+                    </span>
                   </dd>
                 </div>
               )}

@@ -1,3 +1,6 @@
+import { paymentBrandOptions } from '../lib/paymentBrands'
+import { PaymentBrandMark } from './PaymentBrandLogo'
+
 type PaymentMethodsPanelProps = {
   compact?: boolean
 }
@@ -75,13 +78,14 @@ export function PaymentMethodsPanel({ compact = false }: PaymentMethodsPanelProp
         <div className="payment-methods-badges">
           <span className="payment-method-badge"><CardIcon /> Crédito</span>
           <span className="payment-method-badge"><CardIcon /> Débito</span>
-          <span className="payment-network payment-network--visa" aria-label="Visa">VISA</span>
-          <span className="payment-network payment-network--mastercard" aria-label="Mastercard">
-            <span className="mastercard-mark" aria-hidden="true"><i /><i /></span>
-            <span>mastercard</span>
-          </span>
+          {paymentBrandOptions.map(({ brand, label }) => (
+            <span className={`payment-network payment-network--${brand}`} key={brand} role="img" aria-label={label}>
+              <PaymentBrandMark brand={brand} />
+              <span className="payment-network-name">{label}</span>
+            </span>
+          ))}
         </div>
-        <small>La disponibilidad puede variar según la operación y la tarjeta.</small>
+        <small>Los medios y las promociones de bancos disponibles se confirman en el checkout de Mercado Pago.</small>
       </div>
 
       <aside className="payment-benefits-note">
