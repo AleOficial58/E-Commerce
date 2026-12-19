@@ -4356,7 +4356,7 @@ function Storefront() {
           </div>
           <div className={`header-actions${mobileSearchOpen ? ' mobile-search-open' : ''}`}>
           {isAdmin && (
-            <button className="admin-shortcut" onClick={() => void openAdminPanel()} title="Abrir panel de administración">
+            <button className="admin-shortcut" type="button" onClick={() => void openAdminPanel()} title="Abrir panel de administración">
               <Icon name="settings" size={16} /> Admin
             </button>
           )}
