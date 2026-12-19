@@ -229,6 +229,19 @@ export type AdminOrder = {
   trackingCode?: string
   trackingUrl?: string
   createdAt?: { _seconds?: number } | null
+  updatedAt?: { _seconds?: number } | null
+}
+
+export type AdminRefund = {
+  id: string
+  customerEmail: string
+  customerName: string
+  total: number
+  paymentStatus: string
+  status: string
+  paymentId?: string
+  createdAt?: { _seconds?: number } | null
+  updatedAt?: { _seconds?: number } | null
 }
 
 export type OrderMessage = {
@@ -423,6 +436,25 @@ export async function loadAdminOrders(user: User): Promise<AdminOrder[]> {
   const result = await apiRequest<{ orders: AdminOrder[] }>(user, '/api/admin/orders')
   if (!Array.isArray(result.orders)) throw new Error('El servidor devolvió una lista de pedidos no válida.')
   return result.orders
+}
+
+export async function loadAdminRefunds(
+  user: User,
+): Promise<{ pending: AdminRefund[]; confirmed: AdminRefund[] }> {
+  const result = await apiRequest<{
+    pending: AdminRefund[]
+    confirmed: AdminRefund[]
+  }>(user, '/api/admin/refunds')
+  if (!Array.isArray(result.pending) || !Array.isArray(result.confirmed)) {
+    throw new Error('El servidor devolvió una lista de reembolsos no válida.')
+  }
+  const mostRecentlyUpdatedFirst = (left: AdminRefund, right: AdminRefund) =>
+    (right.updatedAt?._seconds ?? right.createdAt?._seconds ?? 0) -
+    (left.updatedAt?._seconds ?? left.createdAt?._seconds ?? 0)
+  return {
+    pending: [...result.pending].sort(mostRecentlyUpdatedFirst),
+    confirmed: [...result.confirmed].sort(mostRecentlyUpdatedFirst),
+  }
 }
 
 /**

@@ -28,6 +28,7 @@ import {
   loadCustomerOrder,
   grantAdminAccess,
   loadAdminOrders,
+  loadAdminRefunds,
   loadCustomerOrders,
   pollCustomerOrder,
   revokeOwnAdminAccess,
@@ -35,6 +36,7 @@ import {
   updateAdminOrderStatus,
   verifyAdminOrderRefund,
   type AdminOrder,
+  type AdminRefund,
   type AdminShipmentUpdate,
   type ShipmentStage,
   type ShipmentType,
@@ -96,6 +98,7 @@ type IconName =
   | 'location'
   | 'minus'
   | 'plus'
+  | 'receipt'
   | 'search'
   | 'settings'
   | 'sparkles'
@@ -140,6 +143,8 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       return <svg {...common}><path d="M5 12h14" /></svg>
     case 'plus':
       return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>
+    case 'receipt':
+      return <svg {...common}><path d="M5 3 7 4.5 9 3l3 1.5L15 3l2 1.5L19 3v18l-2-1.5L15 21l-3-1.5L9 21l-2-1.5L5 21V3Z" /><path d="M9 9h6M9 13h6M9 17h3" /></svg>
     case 'search':
       return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4 4" /></svg>
     case 'settings':
@@ -1869,9 +1874,15 @@ function Storefront() {
   const [adminAccessStatus, setAdminAccessStatus] = useState<'checking' | 'admin' | 'not-admin' | 'error'>('checking')
   const [adminAccessError, setAdminAccessError] = useState('')
   const [adminOpen, setAdminOpen] = useState(() => isAdminRoute(window.location.pathname))
-  const [adminTab, setAdminTab] = useState<'orders' | 'sales' | 'products' | 'categories' | 'reviews' | 'access'>('orders')
+  const [adminTab, setAdminTab] = useState<'orders' | 'refunds' | 'sales' | 'products' | 'categories' | 'reviews' | 'access'>('orders')
   const [adminAccessibility, setAdminAccessibility] = useState(readAdminAccessibilitySettings)
   const [adminOrders, setAdminOrders] = useState<AdminOrder[]>([])
+  const [adminRefunds, setAdminRefunds] = useState<{ pending: AdminRefund[]; confirmed: AdminRefund[] }>({
+    pending: [],
+    confirmed: [],
+  })
+  const [adminRefundView, setAdminRefundView] = useState<'pending' | 'confirmed'>('pending')
+  const [adminRefundLoading, setAdminRefundLoading] = useState(false)
   const [selectedAdminOrderId, setSelectedAdminOrderId] = useState(
     () => getAdminOrderIdFromPath(window.location.pathname),
   )
@@ -2514,6 +2525,8 @@ function Storefront() {
             setIsAdmin(false)
             setAdminAccessStatus(currentUser ? 'checking' : 'not-admin')
             setAdminAccessError('')
+            setAdminOrders([])
+            setAdminRefunds({ pending: [], confirmed: [] })
             knownAdminOrderIds.current = null
             const adminRouteRequested = isAdminRoute(window.location.pathname)
             setAdminOpen(adminRouteRequested)
@@ -2670,6 +2683,30 @@ function Storefront() {
       window.clearInterval(interval)
     }
   }, [adminOpen, isAdmin, user])
+
+  useEffect(() => {
+    if (!adminOpen || !isAdmin || adminTab !== 'refunds' || !user) return
+    let active = true
+    const refreshRefunds = async () => {
+      try {
+        const refunds = await loadAdminRefunds(user)
+        if (!active) return
+        setAdminRefunds(refunds)
+        setAdminError('')
+      } catch (error) {
+        console.error('No se pudieron cargar los reembolsos del panel de administración.')
+        if (active) setAdminError(error instanceof Error ? error.message : 'No se pudieron cargar los reembolsos.')
+      } finally {
+        if (active) setAdminRefundLoading(false)
+      }
+    }
+    void refreshRefunds()
+    const interval = window.setInterval(() => void refreshRefunds(), 12000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [adminOpen, adminTab, isAdmin, user])
 
   useEffect(() => {
     if (!adminOpen || !isAdmin || adminTab !== 'products' || !user) return
@@ -3836,7 +3873,12 @@ function Storefront() {
     setAdminError('')
     try {
       const result = await verifyAdminOrderRefund(user, orderId)
-      setAdminOrders(await loadAdminOrders(user))
+      const [orders, refunds] = await Promise.all([
+        loadAdminOrders(user),
+        loadAdminRefunds(user),
+      ])
+      setAdminOrders(orders)
+      setAdminRefunds(refunds)
       setNotice(result.message)
     } catch (error) {
       console.error('No se pudo verificar el reembolso en Mercado Pago.')
@@ -4006,6 +4048,7 @@ function Storefront() {
       window.history.replaceState({ luminaAdmin: true }, '', '/admin')
       setSelectedAdminOrderId(null)
     }
+    if (tab === 'refunds' && adminTab !== 'refunds') setAdminRefundLoading(true)
     setAdminTab(tab)
     setAdminError('')
   }
@@ -5045,6 +5088,7 @@ function Storefront() {
                   <span className="admin-sidebar-label">TIENDA</span>
                   <nav className="admin-tabs" aria-label="Secciones de administración">
                     <button aria-current={adminTab === 'orders' ? 'page' : undefined} className={adminTab === 'orders' ? 'active' : ''} onClick={() => navigateAdminTab('orders')}><Icon name="bag" size={17} /> <span>Pedidos</span><b>{adminOrders.length}</b></button>
+                    <button aria-current={adminTab === 'refunds' ? 'page' : undefined} className={adminTab === 'refunds' ? 'active' : ''} onClick={() => navigateAdminTab('refunds')}><Icon name="receipt" size={17} /> <span>Reembolsos</span><b>{adminOrders.filter((order) => order.status === 'cancellation_refund_pending').length}</b></button>
                     <button aria-current={adminTab === 'sales' ? 'page' : undefined} className={adminTab === 'sales' ? 'active' : ''} onClick={() => navigateAdminTab('sales')}><Icon name="chart" size={17} /> <span>Reportes</span></button>
                     <button aria-current={adminTab === 'reviews' ? 'page' : undefined} className={adminTab === 'reviews' ? 'active' : ''} onClick={() => { navigateAdminTab('reviews'); setAdminReviewMediaLoading(true); setAdminProductReviewsLoading(true); setAdminReviewMediaCursor(''); setAdminProductReviewsCursor(''); setAdminReviewMediaRefresh((current) => current + 1) }}><Icon name="sparkles" size={17} /> <span>Opiniones</span><b>{adminProductReviews.length}</b></button>
                     <button aria-current={adminTab === 'products' ? 'page' : undefined} className={adminTab === 'products' ? 'active' : ''} onClick={() => navigateAdminTab('products')}><Icon name="box" size={17} /> <span>Productos</span><b>{catalog.filter((product) => product.active !== false).length}</b></button>
@@ -5096,59 +5140,109 @@ function Storefront() {
               <main className="admin-main" id="admin-main" tabIndex={-1}>
                 <div className="admin-main-topline">
                   <div>
-                    <span className="admin-main-kicker">LÚMINA · {adminTab === 'orders' ? 'OPERACIONES' : adminTab === 'sales' ? 'COMERCIAL' : adminTab === 'reviews' ? 'COMUNIDAD' : adminTab === 'products' || adminTab === 'categories' ? 'CATÁLOGO' : 'EQUIPO'}</span>
-                    <h2>{adminTab === 'orders' ? 'Pedidos' : adminTab === 'sales' ? 'Reportes de ventas' : adminTab === 'reviews' ? 'Opiniones' : adminTab === 'products' ? 'Productos' : adminTab === 'categories' ? 'Categorías' : 'Accesos'}</h2>
+                    <span className="admin-main-kicker">LÚMINA · {adminTab === 'orders' || adminTab === 'refunds' ? 'OPERACIONES' : adminTab === 'sales' ? 'COMERCIAL' : adminTab === 'reviews' ? 'COMUNIDAD' : adminTab === 'products' || adminTab === 'categories' ? 'CATÁLOGO' : 'EQUIPO'}</span>
+                    <h2>{adminTab === 'orders' ? 'Pedidos' : adminTab === 'refunds' ? 'Reembolsos' : adminTab === 'sales' ? 'Reportes de ventas' : adminTab === 'reviews' ? 'Opiniones' : adminTab === 'products' ? 'Productos' : adminTab === 'categories' ? 'Categorías' : 'Accesos'}</h2>
                   </div>
                   <span className="admin-main-account"><Icon name="user" size={16} /> {user.email ?? 'Administrador'}</span>
                 </div>
                 {adminError && <p className="profile-form-error admin-error" role="alert">{adminError}</p>}
-                {adminTab === 'sales' ? (
+                {adminTab === 'refunds' ? (
+                  <section className="admin-refunds">
+                    <div className="admin-refund-view-switch" role="group" aria-label="Filtrar reembolsos">
+                      <button
+                        type="button"
+                        aria-pressed={adminRefundView === 'pending'}
+                        className={adminRefundView === 'pending' ? 'is-selected' : ''}
+                        onClick={() => setAdminRefundView('pending')}
+                      >
+                        Pendientes <span>{adminRefunds.pending.length}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={adminRefundView === 'confirmed'}
+                        className={adminRefundView === 'confirmed' ? 'is-selected' : ''}
+                        onClick={() => setAdminRefundView('confirmed')}
+                      >
+                        Confirmados <span>{adminRefunds.confirmed.length}</span>
+                      </button>
+                    </div>
+                    <p className="admin-refunds-intro">
+                      {adminRefundView === 'pending'
+                        ? 'Revisá la devolución en Mercado Pago y abrí el pedido para verificarla en Lúmina.'
+                        : 'Historial de devoluciones confirmadas por Mercado Pago.'}
+                    </p>
+                    {adminRefundLoading && (
+                      <p className="admin-refunds-loading" role="status">Cargando reembolsos…</p>
+                    )}
+                    {(() => {
+                      const refunds = adminRefundView === 'pending'
+                        ? adminRefunds.pending
+                        : adminRefunds.confirmed
+                      if (adminRefundLoading || refunds.length === 0) return null
+                      return (
+                        <div className="admin-refund-list">
+                          {refunds.map((order) => {
+                            const changedAt = order.updatedAt?._seconds ?? order.createdAt?._seconds
+                            return (
+                              <article className="admin-refund-card" key={order.id}>
+                                <div className="admin-refund-card-heading">
+                                  <span className={`admin-refund-state ${adminRefundView === 'pending' ? 'is-pending' : 'is-confirmed'}`}>
+                                    {adminRefundView === 'pending' ? 'Pendiente de confirmar' : 'Reembolso confirmado'}
+                                  </span>
+                                  <time>
+                                    {changedAt
+                                      ? new Date(changedAt * 1000).toLocaleString('es-AR')
+                                      : 'Fecha no disponible'}
+                                  </time>
+                                </div>
+                                <div className="admin-refund-card-details">
+                                  <div>
+                                    <span className="admin-refund-card-label">Pedido</span>
+                                    <strong>{order.id.slice(0, 8).toLocaleUpperCase('es-AR')}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="admin-refund-card-label">Cliente</span>
+                                    <strong>{order.customerName}</strong>
+                                    <span>{order.customerEmail}</span>
+                                  </div>
+                                  <div>
+                                    <span className="admin-refund-card-label">Importe</span>
+                                    <strong>{money.format(order.total)}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="admin-refund-card-label">Pago Mercado Pago</span>
+                                    <strong>{order.paymentId ?? 'No disponible'}</strong>
+                                  </div>
+                                </div>
+                                <a
+                                  className="admin-refund-open"
+                                  href={getAdminOrderRoute(order.id)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  Abrir detalle del pedido <Icon name="arrow" size={15} />
+                                </a>
+                              </article>
+                            )
+                          })}
+                        </div>
+                      )
+                    })()}
+                    {!adminRefundLoading && !adminError &&
+                      (adminRefundView === 'pending' ? adminRefunds.pending : adminRefunds.confirmed).length === 0 && (
+                      <div className="admin-refunds-empty" role="status">
+                        <span aria-hidden="true">✓</span>
+                        <h3>{adminRefundView === 'pending' ? 'No hay reembolsos pendientes' : 'Todavía no hay reembolsos confirmados'}</h3>
+                        <p>{adminRefundView === 'pending'
+                          ? 'Las solicitudes nuevas aparecerán acá para que puedas darles seguimiento.'
+                          : 'Cuando Mercado Pago confirme una devolución, la vas a encontrar en este historial.'}</p>
+                      </div>
+                    )}
+                  </section>
+                ) : adminTab === 'sales' ? (
                   <AdminSalesReport user={user} />
                 ) : adminTab === 'orders' ? (
               <section className="admin-orders">
-                  {adminOrders.some((order) => order.status === 'cancellation_refund_pending') && (
-                    <section className="admin-refund-queue" aria-labelledby="admin-refund-queue-title">
-                      <div className="admin-refund-queue-heading">
-                        <div>
-                          <h3 id="admin-refund-queue-title">Reembolsos en proceso</h3>
-                          <p>Gestioná primero la devolución en Mercado Pago. Después verificá el estado para cerrar la solicitud en Lúmina.</p>
-                        </div>
-                        <span className="admin-refund-queue-count">
-                          {adminOrders.filter((order) => order.status === 'cancellation_refund_pending').length}
-                        </span>
-                      </div>
-                      <div className="admin-refund-queue-list">
-                        {adminOrders
-                          .filter((order) => order.status === 'cancellation_refund_pending')
-                          .map((order) => (
-                            <article className="admin-refund-queue-item" key={order.id}>
-                              <div>
-                                <span className="admin-refund-queue-label">Número de pedido</span>
-                                <strong className="admin-refund-queue-order-id">{order.id}</strong>
-                                {order.paymentId && <span className="admin-refund-queue-payment-id">ID de pago en Mercado Pago: {order.paymentId}</span>}
-                              </div>
-                              <div className="admin-refund-queue-details">
-                                <strong>{order.customerName}</strong>
-                                <span>{order.customerEmail}</span>
-                              </div>
-                              <div className="admin-refund-queue-action">
-                                <strong className="admin-refund-queue-total">{money.format(order.total)}</strong>
-                                <button
-                                  className="admin-order-action"
-                                  type="button"
-                                  disabled={Boolean(adminRefundVerificationBusy)}
-                                  onClick={() => void handleAdminRefundVerification(order.id)}
-                                >
-                                  {adminRefundVerificationBusy === order.id
-                                    ? 'Verificando en Mercado Pago…'
-                                    : 'Verificar devolución'}
-                                </button>
-                              </div>
-                            </article>
-                          ))}
-                      </div>
-                    </section>
-                  )}
                   <div className="admin-section-heading">
                     <div><h3>Ventas recientes</h3><p>Se actualiza automáticamente cada 12 segundos mientras el panel está abierto.</p></div>
                   {adminLoading && <span className="sync-indicator" aria-label="Actualizando pedidos" />}

@@ -3110,6 +3110,41 @@ app.get(
   },
 )
 
+app.get(
+  '/api/admin/refunds',
+  requireFirebaseServices,
+  requireUser,
+  requireAdmin,
+  async (_request, response, next) => {
+    try {
+      const [pendingSnapshot, confirmedSnapshot] = await Promise.all([
+        firestore.collection('orders').where('status', '==', 'cancellation_refund_pending').get(),
+        firestore.collection('orders').where('paymentStatus', '==', 'refunded').get(),
+      ])
+      const summarizeRefund = (document: (typeof pendingSnapshot.docs)[number]) => {
+        const order = document.data()
+        return {
+          id: document.id,
+          customerEmail: order.customerEmail,
+          customerName: order.customerName,
+          total: order.total,
+          paymentStatus: order.paymentStatus,
+          status: order.status,
+          paymentId: order.paymentId,
+          createdAt: order.createdAt,
+          updatedAt: order.updatedAt,
+        }
+      }
+      response.json({
+        pending: pendingSnapshot.docs.map(summarizeRefund),
+        confirmed: confirmedSnapshot.docs.map(summarizeRefund),
+      })
+    } catch (error) {
+      next(error)
+    }
+  },
+)
+
 app.post(
   '/api/admin/orders/:orderId/verify-refund',
   requireFirebaseServices,
