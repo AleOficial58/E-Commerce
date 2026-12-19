@@ -19,6 +19,8 @@ En PowerShell, `npm.cmd` evita el bloqueo de `npm.ps1` cuando la política de ej
 
 `npm run dev:full` levanta Vite y Express. `npm run dev` inicia solamente el frontend: catálogo y pantallas pueden verse, pero las operaciones `/api` que requieren el servidor no van a funcionar.
 
+`npm run build` ejecuta `tsc -b` y `vite build`, y genera el build de producción de la interfaz en `dist/`. Railway usa ese build y luego inicia la API Express con `npm start`; `npm run preview` solo sirve la interfaz compilada localmente.
+
 ### Mapa del proyecto
 
 ```text
@@ -256,7 +258,7 @@ En Firebase Console:
 2. En **Authentication → Sign-in method**, habilitá **Email/Password**.
 3. En **Authentication → Settings → Authorized domains**, verificá que `localhost` esté permitido para desarrollo.
 4. Creá una base de **Cloud Firestore**.
-5. Publicá las reglas e índices de Firestore con `firebase deploy --only firestore`; el proyecto usa [`firestore.rules`](./firestore.rules) y [`firestore.indexes.json`](./firestore.indexes.json). Para aplicar solamente las reglas que exigen 5 fotos al crear o modificar la galería de un producto, podés usar `firebase deploy --only firestore:rules --project TU_PROJECT_ID`.
+5. Publicá las reglas e índices de Firestore con `firebase deploy --only firestore`; el proyecto usa [`firestore.rules`](./firestore.rules) y [`firestore.indexes.json`](./firestore.indexes.json). Para aplicar solamente las reglas que permiten de 2 a 8 fotos totales por producto (portada y fotos adicionales), podés usar `firebase deploy --only firestore:rules --project TU_PROJECT_ID`.
 La configuración pública de Firebase que usa la aplicación no reemplaza las reglas de seguridad: aplicá siempre reglas en Firebase y restringí las claves desde la consola cuando corresponda. Las reglas incluidas dejan el catálogo legible, bloquean su escritura desde el cliente y limitan los perfiles a su propio usuario.
 
 Desde **Mi cuenta**, cada cliente autenticado puede abrir la sección independiente **Mis compras**, consultar sus últimos 50 pedidos y abrir el detalle con productos, fotos, fecha y hora, medio de pago disponible, rango estimado de entrega y progreso local o internacional. Administración configura por pedido el tipo de envío, las fechas, la etapa, una novedad visible y opcionalmente el transportista/código/enlace de seguimiento; la ubicación en vivo depende de la empresa de correo y no está integrada. Cliente y administración pueden intercambiar mensajes asincrónicos asociados al pedido. El cliente puede solicitar cancelar antes del despacho: si el pago sigue pendiente, se libera la reserva de stock; si Mercado Pago ya lo aprobó, el pedido queda bloqueado para despacho y aparece en la cola administrativa con el ID del pedido y el ID de pago. El equipo realiza la devolución desde Mercado Pago y luego usa **Verificar devolución** en Lúmina. La API consulta el pago, valida identificador, pedido, importe, moneda y modo, y solo cambia el estado y restituye stock cuando Mercado Pago informa `refunded`; si todavía no figura devuelto, la solicitud permanece pendiente. El botón de cancelación no aparece después del despacho y la API valida nuevamente esta condición para evitar carreras con administración. Las demás opciones de ayuda abren mensajes para el equipo y no cambian direcciones automáticamente. Esta consulta requiere el índice de Firestore declarado en `firestore.indexes.json`; publicá reglas e índices con `firebase deploy --only firestore`.
