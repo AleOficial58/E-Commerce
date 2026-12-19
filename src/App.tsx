@@ -16,6 +16,7 @@ import {
 import {
   getProductDiscountPercentage,
   MAX_ORDER_QUANTITY,
+  normalizeProductImages,
   products,
   type Product,
   type ProductAttribute,
@@ -475,11 +476,7 @@ function readPublishedProduct(id: string, data: Record<string, unknown>): Produc
     description: data.description,
     price: data.price,
     image: data.image,
-    images: Array.isArray(data.images)
-      ? [data.image, ...data.images.filter((image): image is string =>
-        typeof image === 'string' && image.startsWith('https://') && image.length <= 2048,
-      )].slice(0, 8)
-      : [data.image],
+    images: normalizeProductImages(data.image, data.images),
     imageTone,
     characteristics: readProductAttributes(data.characteristics),
     specifications: readProductAttributes(data.specifications),
@@ -700,6 +697,21 @@ function ProductDetailPage({
             <div className={`product-detail-main-image image-${product.imageTone}`}>
               <img src={galleryImages[selectedImage] ?? product.image} alt={product.name} />
               {product.badge && <span className={`product-badge${product.originalPrice && product.originalPrice > product.price ? ' badge-offer' : ''}`}>{product.badge === 'Más elegido' ? 'Selección Lúmina' : product.badge}</span>}
+              {galleryImages.length > 1 && (
+                <div className="product-detail-image-controls" role="group" aria-label="Navegar fotos del producto">
+                  <button
+                    type="button"
+                    aria-label="Foto anterior"
+                    onClick={() => setSelectedImage((current) => (current - 1 + galleryImages.length) % galleryImages.length)}
+                  >‹</button>
+                  <span aria-live="polite">{selectedImage + 1} / {galleryImages.length}</span>
+                  <button
+                    type="button"
+                    aria-label="Foto siguiente"
+                    onClick={() => setSelectedImage((current) => (current + 1) % galleryImages.length)}
+                  >›</button>
+                </div>
+              )}
             </div>
             {galleryImages.length > 1 && (
               <div className="product-detail-thumbnails" aria-label="Imágenes del producto">
@@ -3662,14 +3674,14 @@ function Storefront() {
       !image.startsWith('https://') ||
       image.length > 2048 ||
       images.length > 7 ||
-      uniqueImageCount < 5 ||
+      uniqueImageCount < 2 ||
       uniqueImageCount !== images.length + 1 ||
       images.some((url) => !url.startsWith('https://') || url.length > 2048) ||
       !validAttributes(adminProductDraft.characteristics) ||
       !validAttributes(adminProductDraft.specifications) ||
       !validPaymentPromotions
     ) {
-      setAdminError('Revisá los campos. Las promociones requieren banco, tarjeta, beneficio y vigencia válida; el precio anterior debe ser mayor al actual. Agregá entre 5 y 8 fotos HTTPS distintas, una descripción de hasta 5000 caracteres y hasta 30 atributos por sección.')
+      setAdminError('Revisá los campos. Las promociones requieren banco, tarjeta, beneficio y vigencia válida; el precio anterior debe ser mayor al actual. Agregá entre 2 y 8 fotos HTTPS distintas, una descripción de hasta 5000 caracteres y hasta 30 atributos por sección.')
       return
     }
 
@@ -5893,7 +5905,7 @@ function Storefront() {
                     </label>
                     <small id="admin-product-upload-help">JPEG, PNG o WebP; hasta 8 MB por foto. Las cargas van a Cloudinary.</small>
                     <div className="admin-product-image-count" role="status">
-                      {getAdminProductImages(adminProductDraft).length} de 5 fotos mínimas · máximo 8
+                      {getAdminProductImages(adminProductDraft).length} de 2 fotos mínimas · máximo 8
                       {adminProductUploadBusy && <span> Cargando fotos…</span>}
                     </div>
                     {getAdminProductImages(adminProductDraft).length > 0 && (

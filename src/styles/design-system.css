@@ -802,6 +802,55 @@ body {
   overflow: hidden;
 }
 
+.product-detail-image-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 4px 16px rgb(25 40 31 / 14%);
+}
+
+.product-detail-image-controls button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.product-detail-image-controls button:hover {
+  background: var(--accent-soft);
+}
+
+.product-detail-image-controls button:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 1px;
+}
+
+.product-detail-image-controls > span {
+  min-width: 38px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .product-detail-thumbnails button {
   border-color: var(--line);
   border-radius: 5px;

@@ -24,8 +24,8 @@ service cloud.firestore {
 
     function hasMinimumProductImages(data) {
       return data.images is list
-        && data.images.size() >= 5
-        && data.images.size() <= 8;
+        && data.images.size() >= 1
+        && data.images.size() <= 7;
     }
 
     function validProductPaymentPromotion(promotion) {
@@ -164,7 +164,7 @@ service cloud.firestore {
           || (data.badge is string && data.badge.size() <= 40))
         && data.image is string
         && data.image.matches('https://.*')
-        && validOptionalList(data, 'images', 8)
+        && validOptionalList(data, 'images', 7)
         && validOptionalList(data, 'characteristics', 30)
         && validOptionalList(data, 'specifications', 30)
         && validProductPaymentPromotions(data)

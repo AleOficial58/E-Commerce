@@ -67,6 +67,15 @@ export function getProductDiscountPercentage(
   return Math.round((1 - product.price / product.originalPrice) * 100)
 }
 
+export function normalizeProductImages(image: string, additionalImages: unknown): string[] {
+  const validAdditionalImages = Array.isArray(additionalImages)
+    ? additionalImages.filter((url): url is string =>
+      typeof url === 'string' && url.startsWith('https://') && url.length <= 2048,
+    )
+    : []
+  return Array.from(new Set([image, ...validAdditionalImages])).slice(0, 8)
+}
+
 const featuredProducts: Product[] = [
   {
     id: 'aros-luna',
