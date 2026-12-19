@@ -70,7 +70,7 @@ export function PaymentMethodsPanel({ compact = false }: PaymentMethodsPanelProp
       </div>
 
       <div className="payment-methods-options">
-        <span className="payment-methods-label">TARJETAS Y MEDIOS DISPONIBLES</span>
+        <span className="payment-methods-label">TARJETAS Y MEDIOS DE PAGO</span>
         <div className="payment-methods-badges">
           <span className="payment-method-badge"><CardIcon /> Crédito</span>
           <span className="payment-method-badge"><CardIcon /> Débito</span>
@@ -80,14 +80,14 @@ export function PaymentMethodsPanel({ compact = false }: PaymentMethodsPanelProp
             <span>mastercard</span>
           </span>
         </div>
-        <small>Las opciones habilitadas se confirman al continuar en Mercado Pago.</small>
+        <small>La disponibilidad puede variar según la operación y la tarjeta.</small>
       </div>
 
       <aside className="payment-benefits-note">
         <span className="payment-benefits-icon"><SparkleIcon /></span>
         <span>
           <strong>¿Tenés una promo bancaria?</strong>
-          <small>Mercado Pago muestra las cuotas y promociones vigentes antes de confirmar. Pueden variar según el banco y la tarjeta.</small>
+          <small>Consultá las promos publicadas en cada producto y verificá sus condiciones. Mercado Pago muestra los medios disponibles al pagar.</small>
         </span>
       </aside>
     </section>

@@ -19,7 +19,14 @@ import {
   products,
   type Product,
   type ProductAttribute,
+  type ProductPaymentPromotion,
 } from './data/products'
+import { ProductPaymentPromotions } from './components/ProductPaymentPromotions'
+import {
+  isValidProductPaymentPromotion,
+  MAX_PRODUCT_PAYMENT_PROMOTIONS,
+  readProductPaymentPromotions,
+} from './lib/productPaymentPromotions'
 import {
   checkAdminAccess,
   cancelCustomerOrder,
@@ -339,6 +346,7 @@ type AdminProductDraft = {
   galleryImages: string
   characteristics: ProductAttribute[]
   specifications: ProductAttribute[]
+  paymentPromotions: ProductPaymentPromotion[]
 }
 
 const emptyAdminProductDraft: AdminProductDraft = {
@@ -353,6 +361,18 @@ const emptyAdminProductDraft: AdminProductDraft = {
   galleryImages: '',
   characteristics: [],
   specifications: [],
+  paymentPromotions: [],
+}
+
+function createEmptyPaymentPromotion(): ProductPaymentPromotion {
+  return {
+    bank: '',
+    network: 'Visa',
+    cardType: 'credit',
+    label: '',
+    validFrom: getArgentinaDateInputValue(),
+    validUntil: '',
+  }
 }
 
 function getAdminProductImages(draft: Pick<AdminProductDraft, 'image' | 'galleryImages'>): string[] {
@@ -449,6 +469,7 @@ function readAdminAccessibilitySettings(): AdminAccessibilitySettings {
 
 function readPublishedProduct(id: string, data: Record<string, unknown>): Product | null {
   const imageTones = ['peach', 'lavender', 'butter', 'mint'] as const
+  const paymentPromotions = readProductPaymentPromotions(data.paymentPromotions)
   if (
     typeof data.name !== 'string' ||
     typeof data.category !== 'string' ||
@@ -479,6 +500,7 @@ function readPublishedProduct(id: string, data: Record<string, unknown>): Produc
     imageTone,
     characteristics: readProductAttributes(data.characteristics),
     specifications: readProductAttributes(data.specifications),
+    ...(paymentPromotions.length ? { paymentPromotions } : {}),
     ...(typeof data.originalPrice === 'number' ? { originalPrice: data.originalPrice } : {}),
     ...(typeof data.badge === 'string' ? { badge: data.badge } : {}),
     stock: typeof data.stock === 'number' ? data.stock : 50,
@@ -733,6 +755,7 @@ function ProductDetailPage({
               )}
               <span>{discountPercentage !== null ? 'Precio de oferta' : 'Precio publicado'}</span>
             </div>
+            <ProductPaymentPromotions promotions={product.paymentPromotions} />
             <p className={`product-stock-state ${stock > 0 ? 'is-available' : 'is-unavailable'}`}>
               <span aria-hidden="true" />{maxAvailable > 0
                 ? `Disponible · ${maxAvailable} ${maxAvailable === 1 ? 'unidad' : 'unidades'} para agregar`
@@ -1734,6 +1757,7 @@ const ProductCard = memo(function ProductCard({
             </span>
           )}
         </div>
+        <ProductPaymentPromotions compact promotions={product.paymentPromotions} />
       </div>
     </article>
   )
@@ -3605,6 +3629,9 @@ function Storefront() {
         attribute.value.trim().length > 0 &&
         attribute.value.length <= 300,
       )
+    const validPaymentPromotions =
+      adminProductDraft.paymentPromotions.length <= MAX_PRODUCT_PAYMENT_PROMOTIONS &&
+      adminProductDraft.paymentPromotions.every(isValidProductPaymentPromotion)
     if (
       !id ||
       id.length > 80 ||
@@ -3630,9 +3657,10 @@ function Storefront() {
       uniqueImageCount !== images.length + 1 ||
       images.some((url) => !url.startsWith('https://') || url.length > 2048) ||
       !validAttributes(adminProductDraft.characteristics) ||
-      !validAttributes(adminProductDraft.specifications)
+      !validAttributes(adminProductDraft.specifications) ||
+      !validPaymentPromotions
     ) {
-      setAdminError('Revisá los campos. Si aplicás una oferta, el precio anterior debe ser entero y mayor al precio actual. Agregá entre 5 y 8 fotos HTTPS distintas, una descripción de hasta 5000 caracteres y hasta 30 atributos por sección.')
+      setAdminError('Revisá los campos. Las promociones requieren banco, tarjeta, beneficio y vigencia válida; el precio anterior debe ser mayor al actual. Agregá entre 5 y 8 fotos HTTPS distintas, una descripción de hasta 5000 caracteres y hasta 30 atributos por sección.')
       return
     }
 
@@ -3664,6 +3692,11 @@ function Storefront() {
         images,
         characteristics: adminProductDraft.characteristics,
         specifications: adminProductDraft.specifications,
+        paymentPromotions: adminProductDraft.paymentPromotions.map((promotion) => ({
+          ...promotion,
+          bank: promotion.bank.trim(),
+          label: promotion.label.trim(),
+        })),
         imageTone,
         stock,
         active: true,
@@ -3893,6 +3926,7 @@ function Storefront() {
       galleryImages: (product.images ?? []).filter((image) => image !== product.image).join('\n'),
       characteristics: product.characteristics ?? [],
       specifications: product.specifications ?? [],
+      paymentPromotions: product.paymentPromotions ?? [],
     })
     setAdminTab('products')
   }
@@ -5709,6 +5743,129 @@ function Storefront() {
                   <label>Precio (ARS)<input name="price" type="number" min="1" step="1" value={adminProductDraft.price} onChange={(event) => setAdminProductDraft((current) => ({ ...current, price: event.target.value }))} required /></label>
                   <label>Precio anterior (ARS, opcional)<input name="originalPrice" type="number" min="1" step="1" value={adminProductDraft.originalPrice} onChange={(event) => setAdminProductDraft((current) => ({ ...current, originalPrice: event.target.value }))} aria-describedby="admin-product-offer-help" /></label>
                   <p className="admin-product-offer-help admin-product-full" id="admin-product-offer-help">Si es mayor al precio actual, el producto mostrará el precio anterior tachado y la etiqueta «Oferta».</p>
+                  <fieldset className="admin-product-attributes admin-product-full admin-payment-promotions-editor">
+                    <legend>Promociones bancarias del producto</legend>
+                    <p>Publicá solo beneficios confirmados. Se mostrarán automáticamente durante las fechas indicadas y aceptamos cualquier banco escrito.</p>
+                    {adminProductDraft.paymentPromotions.map((promotion, index) => (
+                      <div className="admin-payment-promotion-row" key={`payment-promotion-${index}`}>
+                        <label>Banco
+                          <input
+                            value={promotion.bank}
+                            maxLength={60}
+                            placeholder="Ej.: Banco Galicia"
+                            onChange={(event) => setAdminProductDraft((current) => ({
+                              ...current,
+                              paymentPromotions: current.paymentPromotions.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, bank: event.target.value } : item,
+                              ),
+                            }))}
+                          />
+                        </label>
+                        <label>Red de tarjeta
+                          <select
+                            value={promotion.network}
+                            onChange={(event) => {
+                              const network = event.target.value
+                              if (
+                                network !== 'Visa' &&
+                                network !== 'Mastercard' &&
+                                network !== 'American Express' &&
+                                network !== 'Otra'
+                              ) return
+                              setAdminProductDraft((current) => ({
+                                ...current,
+                                paymentPromotions: current.paymentPromotions.map((item, itemIndex) =>
+                                  itemIndex === index ? { ...item, network } : item,
+                                ),
+                              }))
+                            }}
+                          >
+                            <option>Visa</option>
+                            <option>Mastercard</option>
+                            <option>American Express</option>
+                            <option>Otra</option>
+                          </select>
+                        </label>
+                        <label>Tipo
+                          <select
+                            value={promotion.cardType}
+                            onChange={(event) => {
+                              const cardType = event.target.value
+                              if (cardType !== 'credit' && cardType !== 'debit') return
+                              setAdminProductDraft((current) => ({
+                                ...current,
+                                paymentPromotions: current.paymentPromotions.map((item, itemIndex) =>
+                                  itemIndex === index ? { ...item, cardType } : item,
+                                ),
+                              }))
+                            }}
+                          >
+                            <option value="credit">Crédito</option>
+                            <option value="debit">Débito</option>
+                          </select>
+                        </label>
+                        <label>Beneficio
+                          <input
+                            value={promotion.label}
+                            maxLength={100}
+                            placeholder="Ej.: 3 cuotas sin interés"
+                            onChange={(event) => setAdminProductDraft((current) => ({
+                              ...current,
+                              paymentPromotions: current.paymentPromotions.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, label: event.target.value } : item,
+                              ),
+                            }))}
+                          />
+                        </label>
+                        <label>Válida desde
+                          <input
+                            type="date"
+                            value={promotion.validFrom}
+                            onChange={(event) => setAdminProductDraft((current) => ({
+                              ...current,
+                              paymentPromotions: current.paymentPromotions.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, validFrom: event.target.value } : item,
+                              ),
+                            }))}
+                          />
+                        </label>
+                        <label>Válida hasta
+                          <input
+                            type="date"
+                            value={promotion.validUntil}
+                            onChange={(event) => setAdminProductDraft((current) => ({
+                              ...current,
+                              paymentPromotions: current.paymentPromotions.map((item, itemIndex) =>
+                                itemIndex === index ? { ...item, validUntil: event.target.value } : item,
+                              ),
+                            }))}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="auth-switch"
+                          aria-label={`Quitar promoción bancaria ${index + 1}`}
+                          onClick={() => setAdminProductDraft((current) => ({
+                            ...current,
+                            paymentPromotions: current.paymentPromotions.filter((_, itemIndex) => itemIndex !== index),
+                          }))}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      className="auth-switch admin-attribute-add"
+                      disabled={adminProductDraft.paymentPromotions.length >= MAX_PRODUCT_PAYMENT_PROMOTIONS}
+                      onClick={() => setAdminProductDraft((current) => ({
+                        ...current,
+                        paymentPromotions: [...current.paymentPromotions, createEmptyPaymentPromotion()],
+                      }))}
+                    >
+                      + Agregar beneficio bancario
+                    </button>
+                  </fieldset>
                   <label>Stock<input name="stock" type="number" min="0" step="1" value={adminProductDraft.stock} onChange={(event) => setAdminProductDraft((current) => ({ ...current, stock: event.target.value }))} required /></label>
                   <label className="admin-product-full">Descripción amplia<textarea name="description" value={adminProductDraft.description} onChange={(event) => setAdminProductDraft((current) => ({ ...current, description: event.target.value }))} maxLength={5000} rows={5} required /></label>
                   <fieldset className="admin-product-gallery-editor admin-product-full">

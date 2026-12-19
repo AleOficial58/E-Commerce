@@ -28,6 +28,61 @@ service cloud.firestore {
         && data.images.size() <= 8;
     }
 
+    function validProductPaymentPromotion(promotion) {
+      return promotion is map
+        && promotion.keys().hasOnly([
+          'bank',
+          'network',
+          'cardType',
+          'label',
+          'validFrom',
+          'validUntil'
+        ])
+        && promotion.keys().hasAll([
+          'bank',
+          'network',
+          'cardType',
+          'label',
+          'validFrom',
+          'validUntil'
+        ])
+        && promotion.bank is string
+        && promotion.bank.size() > 0
+        && promotion.bank.size() <= 60
+        && promotion.network is string
+        && promotion.network in ['Visa', 'Mastercard', 'American Express', 'Otra']
+        && promotion.cardType is string
+        && promotion.cardType in ['credit', 'debit']
+        && promotion.label is string
+        && promotion.label.size() > 0
+        && promotion.label.size() <= 100
+        && promotion.validFrom is string
+        && promotion.validFrom.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && promotion.validUntil is string
+        && promotion.validUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && promotion.validFrom <= promotion.validUntil;
+    }
+
+    function validProductPaymentPromotions(data) {
+      return !data.keys().hasAny(['paymentPromotions'])
+        || (
+          data.paymentPromotions is list
+          && data.paymentPromotions.size() <= 3
+          && (
+            data.paymentPromotions.size() < 1
+            || validProductPaymentPromotion(data.paymentPromotions[0])
+          )
+          && (
+            data.paymentPromotions.size() < 2
+            || validProductPaymentPromotion(data.paymentPromotions[1])
+          )
+          && (
+            data.paymentPromotions.size() < 3
+            || validProductPaymentPromotion(data.paymentPromotions[2])
+          )
+        );
+    }
+
     function productImagesUnchanged(existingData, updatedData) {
       return updatedData.image == existingData.image
         && (
@@ -80,6 +135,7 @@ service cloud.firestore {
           'imageTone',
           'characteristics',
           'specifications',
+          'paymentPromotions',
           'stock',
           'active',
           'createdAt',
@@ -99,16 +155,19 @@ service cloud.firestore {
         && data.price > 0
         && data.price <= 1000000000
         && (!data.keys().hasAny(['originalPrice'])
+          || data.originalPrice == null
           || (data.originalPrice is number && data.originalPrice > data.price))
         && (!data.keys().hasAny(['rating'])
           || (data.rating is string && data.rating.size() <= 10))
         && (!data.keys().hasAny(['badge'])
+          || data.badge == null
           || (data.badge is string && data.badge.size() <= 40))
         && data.image is string
         && data.image.matches('https://.*')
         && validOptionalList(data, 'images', 8)
         && validOptionalList(data, 'characteristics', 30)
         && validOptionalList(data, 'specifications', 30)
+        && validProductPaymentPromotions(data)
         && data.imageTone in ['peach', 'lavender', 'butter', 'mint']
         && data.stock is int
         && data.stock >= 0
@@ -169,6 +228,7 @@ service cloud.firestore {
           'imageTone',
           'characteristics',
           'specifications',
+          'paymentPromotions',
           'stock',
           'active',
           'updatedAt'

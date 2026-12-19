@@ -3,6 +3,15 @@ export type ProductAttribute = {
   value: string
 }
 
+export type ProductPaymentPromotion = {
+  bank: string
+  network: 'Visa' | 'Mastercard' | 'American Express' | 'Otra'
+  cardType: 'credit' | 'debit'
+  label: string
+  validFrom: string
+  validUntil: string
+}
+
 export const MAX_ORDER_QUANTITY = 20
 
 export function isValidProductDocumentId(value: unknown): value is string {
@@ -46,6 +55,7 @@ export type Product = {
   imageTone: 'peach' | 'lavender' | 'butter' | 'mint'
   characteristics?: ProductAttribute[]
   specifications?: ProductAttribute[]
+  paymentPromotions?: ProductPaymentPromotion[]
   stock?: number
   active?: boolean
 }
