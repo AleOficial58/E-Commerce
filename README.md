@@ -371,7 +371,9 @@ Las reseñas de la ficha admiten puntuación y comentarios de compradores verifi
 
 Los productos de ejemplo conservan su catálogo inicial y comienzan con un stock de demostración; al procesar compras, la API lo descuenta de forma atómica. Ocultar un producto lo saca de la tienda sin borrar su historial.
 
-El panel revisa pedidos nuevos mientras está abierto y muestra el cliente, la entrega, los artículos, los totales y el estado. Al cerrar o recargar el panel, los pedidos siguen guardados en Firestore.
+El panel revisa pedidos nuevos mientras está abierto y muestra el cliente, la entrega, los artículos, los totales y el estado. Al abrir el detalle, el administrador toma una asignación exclusiva del pedido por 90 segundos; se renueva cada 25 segundos mientras lo atiende y se libera al volver al listado. Si se cierra el navegador o se pierde la conexión, vence automáticamente. Las rutas que cambian el pedido y los mensajes vuelven a verificar la asignación en el servidor.
+
+La sección «Elegidos para vos» ordena productos disponibles con señales de la tienda —categorías de favoritos y carrito, reseñas y descuentos—, excluye los productos ya guardados o agregados al carrito, y no usa datos sensibles ni cambia precios según la persona.
 
 ## Desplegar en Railway
 

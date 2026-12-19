@@ -438,6 +438,34 @@ export async function loadAdminOrders(user: User): Promise<AdminOrder[]> {
   return result.orders
 }
 
+export async function claimAdminOrder(user: User, orderId: string): Promise<AdminOrder> {
+  const result = await apiRequest<{ order: AdminOrder }>(
+    user,
+    `/api/admin/orders/${encodeURIComponent(orderId)}/claim`,
+    { method: 'POST' },
+  )
+  if (!result.order || result.order.id !== orderId) {
+    throw new Error('El servidor no pudo confirmar la asignación del pedido.')
+  }
+  return result.order
+}
+
+export async function renewAdminOrderClaim(user: User, orderId: string): Promise<void> {
+  await apiRequest<{ claimed: boolean }>(
+    user,
+    `/api/admin/orders/${encodeURIComponent(orderId)}/claim/heartbeat`,
+    { method: 'POST' },
+  )
+}
+
+export async function releaseAdminOrderClaim(user: User, orderId: string): Promise<void> {
+  await apiRequest<{ released: boolean }>(
+    user,
+    `/api/admin/orders/${encodeURIComponent(orderId)}/release`,
+    { method: 'POST' },
+  )
+}
+
 export async function loadAdminRefunds(
   user: User,
 ): Promise<{ pending: AdminRefund[]; confirmed: AdminRefund[] }> {

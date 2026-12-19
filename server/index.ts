@@ -35,6 +35,11 @@ import {
   isReusableCheckoutAttempt,
 } from './checkoutIdempotency.js'
 import {
+  ADMIN_ORDER_CLAIM_TTL_MS,
+  isAdminOrderClaimOwned,
+  isAdminOrderClaimedByAnother,
+} from './adminOrderClaims.js'
+import {
   EmailDeliveryError,
   getActionCodeSettings,
   getEmailTransport,
@@ -58,6 +63,33 @@ class ApiError extends Error {
   ) {
     super(message)
   }
+}
+
+function getAdminOrderClaim(order: Record<string, unknown>) {
+  return {
+    ownerUid: order.adminClaimUid,
+    expiresAt: order.adminClaimExpiresAt instanceof Timestamp
+      ? order.adminClaimExpiresAt.toDate()
+      : null,
+  }
+}
+
+function assertAdminOrderClaim(order: Record<string, unknown>, uid: string) {
+  if (!isAdminOrderClaimOwned(getAdminOrderClaim(order), uid, new Date())) {
+    throw new ApiError(
+      'La asignación de este pedido venció o ya está a cargo de otro administrador. Volvé a Pedidos para retomarlo.',
+      409,
+      'admin_order_claim_lost',
+    )
+  }
+}
+
+function serializeAdminOrder(orderId: string, order: Record<string, unknown>) {
+  const safeOrder = { ...order }
+  delete safeOrder.adminClaimUid
+  delete safeOrder.adminClaimExpiresAt
+  delete safeOrder.adminClaimedAt
+  return { id: orderId, ...safeOrder }
 }
 
 const projectId = process.env.FIREBASE_PROJECT_ID
@@ -222,6 +254,14 @@ const adminSalesReportLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: 'Se solicitaron muchos reportes. Esperá unos minutos antes de volver a consultar.' },
+})
+
+const adminOrderClaimLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Se realizaron demasiadas actualizaciones de asignación. Esperá unos minutos y volvé a probar.' },
 })
 
 function requireFirebaseServices(_request: Request, _response: Response, next: NextFunction) {
@@ -3093,16 +3133,28 @@ app.get(
   requireFirebaseServices,
   requireUser,
   requireAdmin,
-  async (_request, response, next) => {
+  async (request, response, next) => {
     try {
+      const uid = request.authenticatedUser?.uid
+      if (!uid) throw new ApiError('Iniciá sesión para consultar los pedidos.', 401)
       const [snapshot, pendingRefunds] = await Promise.all([
         firestore.collection('orders').orderBy('createdAt', 'desc').limit(50).get(),
         firestore.collection('orders').where('status', '==', 'cancellation_refund_pending').get(),
       ])
       const ordersById = new Map(snapshot.docs.map((order) => [order.id, order]))
       pendingRefunds.docs.forEach((order) => ordersById.set(order.id, order))
+      const now = new Date()
+      response.set('Cache-Control', 'private, no-store')
       response.json({
-        orders: [...ordersById.values()].map((order) => ({ id: order.id, ...order.data() })),
+        orders: [...ordersById.values()]
+          .filter((document) =>
+            !isAdminOrderClaimedByAnother(
+              getAdminOrderClaim(document.data() ?? {}),
+              uid,
+              now,
+            ),
+          )
+          .map((document) => serializeAdminOrder(document.id, document.data() ?? {})),
       })
     } catch (error) {
       next(error)
@@ -3115,12 +3167,21 @@ app.get(
   requireFirebaseServices,
   requireUser,
   requireAdmin,
-  async (_request, response, next) => {
+  async (request, response, next) => {
     try {
+      const uid = request.authenticatedUser?.uid
+      if (!uid) throw new ApiError('Iniciá sesión para consultar los reembolsos.', 401)
       const [pendingSnapshot, confirmedSnapshot] = await Promise.all([
         firestore.collection('orders').where('status', '==', 'cancellation_refund_pending').get(),
         firestore.collection('orders').where('paymentStatus', '==', 'refunded').get(),
       ])
+      const now = new Date()
+      const isVisibleToAdmin = (document: (typeof pendingSnapshot.docs)[number]) =>
+        !isAdminOrderClaimedByAnother(
+          getAdminOrderClaim(document.data() ?? {}),
+          uid,
+          now,
+        )
       const summarizeRefund = (document: (typeof pendingSnapshot.docs)[number]) => {
         const order = document.data()
         return {
@@ -3135,10 +3196,129 @@ app.get(
           updatedAt: order.updatedAt,
         }
       }
+      response.set('Cache-Control', 'private, no-store')
       response.json({
-        pending: pendingSnapshot.docs.map(summarizeRefund),
-        confirmed: confirmedSnapshot.docs.map(summarizeRefund),
+        pending: pendingSnapshot.docs.filter(isVisibleToAdmin).map(summarizeRefund),
+        confirmed: confirmedSnapshot.docs.filter(isVisibleToAdmin).map(summarizeRefund),
       })
+    } catch (error) {
+      next(error)
+    }
+  },
+)
+
+app.post(
+  '/api/admin/orders/:orderId/claim',
+  adminOrderClaimLimiter,
+  requireFirebaseServices,
+  requireUser,
+  requireAdmin,
+  async (request, response, next) => {
+    try {
+      const uid = request.authenticatedUser?.uid
+      const orderIdParam = request.params.orderId
+      const orderId = typeof orderIdParam === 'string' ? orderIdParam : ''
+      if (!uid) throw new ApiError('Iniciá sesión para tomar el pedido.', 401)
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) {
+        throw new ApiError('El número de pedido no es válido.', 400)
+      }
+
+      const orderRef = firestore.doc(`orders/${orderId}`)
+      const claimedOrder = await firestore.runTransaction(async (transaction) => {
+        const orderSnapshot = await transaction.get(orderRef)
+        if (!orderSnapshot.exists) throw new ApiError('No encontramos ese pedido.', 404)
+        const order = orderSnapshot.data() ?? {}
+        const now = new Date()
+        if (isAdminOrderClaimedByAnother(getAdminOrderClaim(order), uid, now)) {
+          throw new ApiError(
+            'Otro administrador ya está atendiendo este pedido.',
+            409,
+            'admin_order_claimed',
+          )
+        }
+
+        const claimExpiresAt = Timestamp.fromDate(
+          new Date(now.getTime() + ADMIN_ORDER_CLAIM_TTL_MS),
+        )
+        transaction.update(orderRef, {
+          adminClaimUid: uid,
+          adminClaimExpiresAt: claimExpiresAt,
+          ...(order.adminClaimUid === uid
+            ? {}
+            : { adminClaimedAt: Timestamp.fromDate(now) }),
+        })
+        return serializeAdminOrder(orderId, order)
+      })
+      response.set('Cache-Control', 'private, no-store')
+      response.json({ order: claimedOrder })
+    } catch (error) {
+      next(error)
+    }
+  },
+)
+
+app.post(
+  '/api/admin/orders/:orderId/claim/heartbeat',
+  adminOrderClaimLimiter,
+  requireFirebaseServices,
+  requireUser,
+  requireAdmin,
+  async (request, response, next) => {
+    try {
+      const uid = request.authenticatedUser?.uid
+      const orderIdParam = request.params.orderId
+      const orderId = typeof orderIdParam === 'string' ? orderIdParam : ''
+      if (!uid) throw new ApiError('Iniciá sesión para renovar la asignación.', 401)
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) {
+        throw new ApiError('El número de pedido no es válido.', 400)
+      }
+
+      const orderRef = firestore.doc(`orders/${orderId}`)
+      const expiresAt = await firestore.runTransaction(async (transaction) => {
+        const orderSnapshot = await transaction.get(orderRef)
+        if (!orderSnapshot.exists) throw new ApiError('No encontramos ese pedido.', 404)
+        assertAdminOrderClaim(orderSnapshot.data() ?? {}, uid)
+        const nextExpiry = Timestamp.fromDate(
+          new Date(Date.now() + ADMIN_ORDER_CLAIM_TTL_MS),
+        )
+        transaction.update(orderRef, { adminClaimExpiresAt: nextExpiry })
+        return nextExpiry
+      })
+      response.json({ claimed: true, expiresAt: expiresAt.toDate().toISOString() })
+    } catch (error) {
+      next(error)
+    }
+  },
+)
+
+app.post(
+  '/api/admin/orders/:orderId/release',
+  adminOrderClaimLimiter,
+  requireFirebaseServices,
+  requireUser,
+  requireAdmin,
+  async (request, response, next) => {
+    try {
+      const uid = request.authenticatedUser?.uid
+      const orderIdParam = request.params.orderId
+      const orderId = typeof orderIdParam === 'string' ? orderIdParam : ''
+      if (!uid) throw new ApiError('Iniciá sesión para liberar el pedido.', 401)
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) {
+        throw new ApiError('El número de pedido no es válido.', 400)
+      }
+
+      const orderRef = firestore.doc(`orders/${orderId}`)
+      const released = await firestore.runTransaction(async (transaction) => {
+        const orderSnapshot = await transaction.get(orderRef)
+        if (!orderSnapshot.exists) throw new ApiError('No encontramos ese pedido.', 404)
+        if (orderSnapshot.get('adminClaimUid') !== uid) return false
+        transaction.update(orderRef, {
+          adminClaimUid: FieldValue.delete(),
+          adminClaimExpiresAt: FieldValue.delete(),
+        })
+        return true
+      })
+      response.json({ released })
     } catch (error) {
       next(error)
     }
@@ -3162,6 +3342,9 @@ app.post(
       const orderSnapshot = await orderRef.get()
       if (!orderSnapshot.exists) throw new ApiError('No encontramos ese pedido.', 404)
       const order = orderSnapshot.data() ?? {}
+      const uid = request.authenticatedUser?.uid
+      if (!uid) throw new ApiError('Iniciá sesión para verificar el reembolso.', 401)
+      assertAdminOrderClaim(order, uid)
       const dispatchedStatuses = ['shipped', 'delivered']
       const dispatchedStages = [
         'international_transit',
@@ -3217,6 +3400,9 @@ app.post(
         return
       }
 
+      const currentOrder = await orderRef.get()
+      if (!currentOrder.exists) throw new ApiError('No encontramos ese pedido.', 404)
+      assertAdminOrderClaim(currentOrder.data() ?? {}, uid)
       await settleMercadoPagoPayment(payment)
       const updatedOrder = await orderRef.get()
       const refunded = updatedOrder.get('paymentStatus') === 'refunded' &&
@@ -3322,6 +3508,9 @@ app.patch(
       const orderRef = firestore.doc(`orders/${orderId}`)
       const order = await orderRef.get()
       if (!order.exists) throw new ApiError('No encontramos ese pedido.', 404)
+      const uid = request.authenticatedUser?.uid
+      if (!uid) throw new ApiError('Iniciá sesión para actualizar el pedido.', 401)
+      assertAdminOrderClaim(order.data() ?? {}, uid)
       if (order.get('status') === 'cancellation_refund_pending') {
         throw new ApiError('Este pedido tiene un reembolso pendiente y está bloqueado para despacho.', 409)
       }
@@ -3427,6 +3616,7 @@ app.patch(
       await firestore.runTransaction(async (transaction) => {
         const latestOrder = await transaction.get(orderRef)
         if (!latestOrder.exists) throw new ApiError('No encontramos ese pedido.', 404)
+        assertAdminOrderClaim(latestOrder.data() ?? {}, uid)
         if (latestOrder.get('paymentStatus') !== 'approved') {
           throw new ApiError('Solo se pueden gestionar pedidos con el pago acreditado.', 409)
         }
@@ -3483,7 +3673,9 @@ async function getOrderMessageAccess(request: Request, orderId: string) {
   if (!isAdmin && orderSnapshot.get('userId') !== uid) {
     throw new ApiError('No encontramos ese pedido.', 404)
   }
-  return { uid, isAdmin, order: orderSnapshot.data() ?? {} }
+  const order = orderSnapshot.data() ?? {}
+  if (isAdmin) assertAdminOrderClaim(order, uid)
+  return { uid, isAdmin, order }
 }
 
 app.get(
@@ -3532,21 +3724,31 @@ app.post(
     try {
       const orderId = typeof request.params.orderId === 'string' ? request.params.orderId : ''
       if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) throw new ApiError('El pedido no es válido.', 400)
-      const { uid, isAdmin, order } = await getOrderMessageAccess(request, orderId)
+      const { uid, isAdmin } = await getOrderMessageAccess(request, orderId)
       const body = request.body?.body
       if (typeof body !== 'string' || !body.trim() || body.trim().length > 2000) {
         throw new ApiError('El mensaje debe tener entre 1 y 2000 caracteres.', 400)
       }
-      await firestore.collection(`orders/${orderId}/messages`).add({
-        authorUid: uid,
-        authorRole: isAdmin ? 'admin' : 'customer',
-        authorName: isAdmin
-          ? 'Equipo Lúmina'
-          : typeof order.customerName === 'string'
-            ? order.customerName
-            : 'Cliente',
-        body: body.trim(),
-        createdAt: FieldValue.serverTimestamp(),
+      const orderRef = firestore.doc(`orders/${orderId}`)
+      const messageRef = firestore.collection(`orders/${orderId}/messages`).doc()
+      await firestore.runTransaction(async (transaction) => {
+        const orderSnapshot = await transaction.get(orderRef)
+        if (!orderSnapshot.exists) throw new ApiError('No encontramos ese pedido.', 404)
+        const order = orderSnapshot.data() ?? {}
+        if (isAdmin) assertAdminOrderClaim(order, uid)
+        else if (order.userId !== uid) throw new ApiError('No encontramos ese pedido.', 404)
+
+        transaction.create(messageRef, {
+          authorUid: uid,
+          authorRole: isAdmin ? 'admin' : 'customer',
+          authorName: isAdmin
+            ? 'Equipo Lúmina'
+            : typeof order.customerName === 'string'
+              ? order.customerName
+              : 'Cliente',
+          body: body.trim(),
+          createdAt: FieldValue.serverTimestamp(),
+        })
       })
       response.status(201).json({ message: 'Se envió tu mensaje.' })
     } catch (error) {

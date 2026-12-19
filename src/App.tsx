@@ -29,6 +29,9 @@ import {
   grantAdminAccess,
   loadAdminOrders,
   loadAdminRefunds,
+  claimAdminOrder,
+  releaseAdminOrderClaim,
+  renewAdminOrderClaim,
   loadCustomerOrders,
   pollCustomerOrder,
   revokeOwnAdminAccess,
@@ -81,6 +84,7 @@ import {
 } from './lib/shipping'
 import { getOrderStatusLabel, getPaymentStatusLabel } from './lib/orderLabels'
 import { getAdminOrderIdFromPath, getAdminOrderRoute, isAdminRoute } from './lib/adminRoutes'
+import { rankPersonalizedProducts } from './lib/productRecommendations'
 import { ThemeToggleButton } from './lib/theme'
 import { showConfirmation } from './lib/sweetAlert'
 import './App.css'
@@ -1887,6 +1891,10 @@ function Storefront() {
     () => getAdminOrderIdFromPath(window.location.pathname),
   )
   const [adminLoading, setAdminLoading] = useState(() => isAdminRoute(window.location.pathname))
+  const [adminOrderClaimStatus, setAdminOrderClaimStatus] = useState<
+    'idle' | 'claiming' | 'claimed' | 'taken' | 'error'
+  >(() => getAdminOrderIdFromPath(window.location.pathname) ? 'claiming' : 'idle')
+  const [adminOrderClaimError, setAdminOrderClaimError] = useState('')
   const [adminRefundVerificationBusy, setAdminRefundVerificationBusy] = useState('')
   const [adminWishlistCounts, setAdminWishlistCounts] = useState<Record<string, number>>({})
   const [adminWishlistLoading, setAdminWishlistLoading] = useState(false)
@@ -1950,6 +1958,7 @@ function Storefront() {
   const shoppingGuideDialogRef = useRef<HTMLElement>(null)
   const adminDashboardRef = useRef<HTMLElement>(null)
   const adminPreviousFocus = useRef<HTMLElement | null>(null)
+  const activeAdminOrderClaim = useRef<string | null>(null)
   const checkoutAttemptRef = useRef<{ fingerprint: string; idempotencyKey: string } | null>(null)
   const checkoutInFlightRef = useRef(false)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
@@ -1996,7 +2005,10 @@ function Storefront() {
       setCheckoutPageOpen(isCheckoutRoute())
       setCartMiniOpen(false)
       setAdminOpen(isAdminRoute(window.location.pathname))
-      setSelectedAdminOrderId(getAdminOrderIdFromPath(window.location.pathname))
+      const orderId = getAdminOrderIdFromPath(window.location.pathname)
+      setSelectedAdminOrderId(orderId)
+      setAdminOrderClaimStatus(orderId ? 'claiming' : 'idle')
+      setAdminOrderClaimError('')
     }
     window.addEventListener('popstate', syncRoutes)
     return () => window.removeEventListener('popstate', syncRoutes)
@@ -2529,8 +2541,11 @@ function Storefront() {
             setAdminRefunds({ pending: [], confirmed: [] })
             knownAdminOrderIds.current = null
             const adminRouteRequested = isAdminRoute(window.location.pathname)
+            const adminOrderRouteId = getAdminOrderIdFromPath(window.location.pathname)
             setAdminOpen(adminRouteRequested)
-            setSelectedAdminOrderId(getAdminOrderIdFromPath(window.location.pathname))
+            setSelectedAdminOrderId(adminOrderRouteId)
+            setAdminOrderClaimStatus(adminOrderRouteId ? 'claiming' : 'idle')
+            setAdminOrderClaimError('')
             if (adminRouteRequested) {
               setAuthOpen(false)
               setAccountOpen(false)
@@ -2651,22 +2666,84 @@ function Storefront() {
   }, [user])
 
   useEffect(() => {
+    if (!adminOpen || !isAdmin || !user || !selectedAdminOrderId) return
+    let active = true
+    let heartbeatInterval: number | undefined
+    const handleClaimError = (error: unknown) => {
+      if (!active) return
+      activeAdminOrderClaim.current = null
+      setAdminOrderClaimStatus(
+        error instanceof CommerceApiError &&
+          (error.code === 'admin_order_claimed' || error.code === 'admin_order_claim_lost')
+          ? 'taken'
+          : 'error',
+      )
+      setAdminOrderClaimError(
+        error instanceof Error ? error.message : 'No se pudo asignar el pedido.',
+      )
+      if (heartbeatInterval !== undefined) window.clearInterval(heartbeatInterval)
+    }
+    const renewClaim = async () => {
+      try {
+        await renewAdminOrderClaim(user, selectedAdminOrderId)
+      } catch (error) {
+        handleClaimError(error)
+      }
+    }
+    const acquireClaim = async () => {
+      try {
+        const order = await claimAdminOrder(user, selectedAdminOrderId)
+        if (!active) return
+        activeAdminOrderClaim.current = selectedAdminOrderId
+        setAdminOrders((current) => current.some((item) => item.id === order.id)
+          ? current.map((item) => item.id === order.id ? order : item)
+          : [order, ...current])
+        setAdminOrderClaimStatus('claimed')
+        setAdminOrderClaimError('')
+        heartbeatInterval = window.setInterval(() => void renewClaim(), 25_000)
+      } catch (error) {
+        handleClaimError(error)
+      }
+    }
+    void acquireClaim()
+    return () => {
+      active = false
+      if (heartbeatInterval !== undefined) window.clearInterval(heartbeatInterval)
+    }
+  }, [adminOpen, isAdmin, selectedAdminOrderId, user])
+
+  useEffect(() => {
+    const claimedOrderId = activeAdminOrderClaim.current
+    if (!claimedOrderId || claimedOrderId === selectedAdminOrderId || !user) return
+
+    activeAdminOrderClaim.current = null
+    void releaseAdminOrderClaim(user, claimedOrderId).catch((error) => {
+      console.error('No se pudo liberar la asignación del pedido.')
+      setNotice(error instanceof Error
+        ? `${error.message} La asignación vencerá automáticamente.`
+        : 'La asignación vencerá automáticamente.')
+    })
+  }, [selectedAdminOrderId, user])
+
+  useEffect(() => {
     if (!adminOpen || !isAdmin || !user) return
     let active = true
     const refreshOrders = async () => {
       try {
         const orders = await loadAdminOrders(user)
         if (!active) return
-        const nextIds = new Set(orders.map((order) => order.id))
-        if (knownAdminOrderIds.current) {
-          const newOrders = orders.filter((order) => !knownAdminOrderIds.current?.has(order.id))
+        const seenIds = knownAdminOrderIds.current
+        if (seenIds) {
+          const newOrders = orders.filter((order) => !seenIds.has(order.id))
           if (newOrders.length) {
             setNotice(newOrders.length === 1
               ? 'Se registró un nuevo pedido. Revisá su estado de pago.'
               : `Se registraron ${newOrders.length} pedidos nuevos. Revisá sus estados de pago.`)
           }
         }
-        knownAdminOrderIds.current = nextIds
+        const nextSeenIds = new Set(seenIds ?? [])
+        orders.forEach((order) => nextSeenIds.add(order.id))
+        knownAdminOrderIds.current = nextSeenIds
         setAdminOrders(orders)
         setAdminError('')
       } catch (error) {
@@ -2953,21 +3030,24 @@ function Storefront() {
       .slice(0, 10),
     [activeCatalog],
   )
-  const personalizedProducts = useMemo(() => {
-    const favoriteCategories = favorites.reduce<Record<string, number>>((counts, productId) => {
-      const favorite = activeCatalog.find((product) => product.id === productId)
-      if (favorite) counts[favorite.category] = (counts[favorite.category] ?? 0) + 1
-      return counts
-    }, {})
-    return activeCatalog
-      .filter((product) => !favorites.includes(product.id))
-      .sort((left, right) =>
-        (favoriteCategories[right.category] ?? 0) - (favoriteCategories[left.category] ?? 0) ||
-        (reviewSummaries[right.id]?.ratingAverage ?? 0) -
-          (reviewSummaries[left.id]?.ratingAverage ?? 0),
-      )
-      .slice(0, 10)
-  }, [activeCatalog, favorites, reviewSummaries])
+  const personalizedProducts = useMemo(
+    () =>
+      rankPersonalizedProducts(
+        activeCatalog,
+        favorites,
+        cart,
+        Object.fromEntries(
+          Object.entries(reviewSummaries).map(([productId, summary]) => [
+            productId,
+            summary.ratingAverage,
+          ]),
+        ),
+      ),
+    [activeCatalog, cart, favorites, reviewSummaries],
+  )
+  const hasPersonalizationSignals =
+    favorites.some((productId) => activeCatalog.some((product) => product.id === productId)) ||
+    Object.values(cart).some((quantity) => quantity > 0)
 
   const cartItems = useMemo(
     () =>
@@ -3855,7 +3935,7 @@ function Storefront() {
   }
 
   async function handleAdminOrderStatus(orderId: string, status: 'preparing' | 'shipped' | 'delivered') {
-    if (!user || !isAdmin) return
+    if (!user || !isAdmin || adminOrderClaimStatus !== 'claimed') return
     try {
       await updateAdminOrderStatus(user, orderId, status)
       const orders = await loadAdminOrders(user)
@@ -3868,7 +3948,7 @@ function Storefront() {
   }
 
   async function handleAdminRefundVerification(orderId: string) {
-    if (!user || !isAdmin || adminRefundVerificationBusy) return
+    if (!user || !isAdmin || adminOrderClaimStatus !== 'claimed' || adminRefundVerificationBusy) return
     setAdminRefundVerificationBusy(orderId)
     setAdminError('')
     try {
@@ -3894,7 +3974,7 @@ function Storefront() {
     setFeedback: (feedback: AdminShipmentFeedback) => void,
   ) {
     event.preventDefault()
-    if (!user || !isAdmin || adminShipmentBusy) return
+    if (!user || !isAdmin || adminOrderClaimStatus !== 'claimed' || adminShipmentBusy) return
     const formData = new FormData(event.currentTarget)
     const shipmentType = formData.get('shipmentType')
     const shipmentStage = formData.get('shipmentStage')
@@ -4029,7 +4109,10 @@ function Storefront() {
     if (!isAdminRoute(window.location.pathname)) {
       window.history.pushState({ luminaAdmin: true }, '', '/admin')
     }
-    setSelectedAdminOrderId(getAdminOrderIdFromPath(window.location.pathname))
+    const orderId = getAdminOrderIdFromPath(window.location.pathname)
+    setSelectedAdminOrderId(orderId)
+    setAdminOrderClaimStatus(orderId ? 'claiming' : 'idle')
+    setAdminOrderClaimError('')
     if (adminTab === 'reviews') {
       setAdminReviewMediaLoading(true)
       setAdminReviewMediaRefresh((current) => current + 1)
@@ -4054,16 +4137,40 @@ function Storefront() {
   }
 
   function returnToAdminOrders() {
+    const orderId = activeAdminOrderClaim.current
+    if (user && orderId) {
+      activeAdminOrderClaim.current = null
+      void releaseAdminOrderClaim(user, orderId).catch((error) => {
+        console.error('No se pudo liberar la asignación del pedido.')
+        setNotice(error instanceof Error
+          ? `${error.message} La asignación vencerá automáticamente.`
+          : 'La asignación vencerá automáticamente.')
+      })
+    }
     window.history.replaceState({ luminaAdmin: true }, '', '/admin')
     setSelectedAdminOrderId(null)
+    setAdminOrderClaimStatus('idle')
+    setAdminOrderClaimError('')
     setAdminTab('orders')
     setAdminError('')
   }
 
   function closeAdminPanel() {
+    const orderId = activeAdminOrderClaim.current
+    if (user && orderId) {
+      activeAdminOrderClaim.current = null
+      void releaseAdminOrderClaim(user, orderId).catch((error) => {
+        console.error('No se pudo liberar la asignación del pedido.')
+        setNotice(error instanceof Error
+          ? `${error.message} La asignación vencerá automáticamente.`
+          : 'La asignación vencerá automáticamente.')
+      })
+    }
     window.history.replaceState({}, '', '/')
     setAdminOpen(false)
     setSelectedAdminOrderId(null)
+    setAdminOrderClaimStatus('idle')
+    setAdminOrderClaimError('')
     setProductRouteId('')
   }
 
@@ -4139,6 +4246,30 @@ function Storefront() {
   }
 
   if (adminOpen && selectedAdminOrderId && user && isAdmin) {
+    if (adminOrderClaimStatus !== 'claimed') {
+      const isCheckingClaim =
+        adminOrderClaimStatus === 'idle' || adminOrderClaimStatus === 'claiming'
+      return (
+        <main
+          className="admin-order-detail-shell"
+          data-admin-text={adminAccessibility.textScale}
+          data-admin-contrast={adminAccessibility.highContrast ? 'high' : 'normal'}
+          data-admin-motion={adminAccessibility.reduceMotion ? 'reduced' : 'full'}
+          data-admin-focus={adminAccessibility.visibleFocus ? 'visible' : 'standard'}
+          data-admin-density={adminAccessibility.compactLayout ? 'compact' : 'comfortable'}
+        >
+          <p className="admin-order-detail-loading" role={isCheckingClaim ? 'status' : 'alert'}>
+            {isCheckingClaim
+              ? 'Verificando si otro administrador está atendiendo este pedido…'
+              : adminOrderClaimError || 'No pudimos asignarte este pedido. Volvé a Pedidos para intentar de nuevo.'}
+          </p>
+          <button className="admin-order-back" type="button" onClick={returnToAdminOrders}>
+            <span aria-hidden="true">←</span> Volver a pedidos
+          </button>
+        </main>
+      )
+    }
+
     const selectedOrder = adminOrders.find((order) => order.id === selectedAdminOrderId)
     if (selectedOrder) {
       return (
@@ -4659,8 +4790,10 @@ function Storefront() {
           />
           <ProductRail
             id="for-you"
-            title={favorites.length ? 'Elegidos para vos' : 'Detalles para explorar'}
-            description={favorites.length ? 'Ideas según las categorías de tus favoritos.' : 'Piezas de la colección para encontrar tu próximo detalle.'}
+            title={hasPersonalizationSignals ? 'Elegidos para vos' : 'Detalles para explorar'}
+            description={hasPersonalizationSignals
+              ? 'Ideas según tus favoritos y los productos que sumaste al carrito.'
+              : 'Productos destacados para encontrar tu próximo detalle.'}
             products={personalizedProducts}
             favorites={favorites}
             addedProductId={cartFeedbackProductId}
