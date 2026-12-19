@@ -738,6 +738,19 @@ body {
   color: var(--ink);
 }
 
+.storefront-enter .search-box input:not([type='checkbox']):not([type='radio']) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.storefront-enter .search-box:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
 .storefront-enter :is(input, select, textarea)::placeholder,
 .product-detail-page :is(input, select, textarea)::placeholder,
 .auth-action-page :is(input, select, textarea)::placeholder {
