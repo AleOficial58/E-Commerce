@@ -66,6 +66,7 @@ import { loadAdminWishlistCounts, uploadAdminProductImage } from './lib/adminPro
 import { AuthActionPage } from './components/AuthActionPage'
 import { AdminSalesReport } from './components/AdminSalesReport'
 import { AdminOrderDetailPage, type AdminShipmentFeedback } from './components/admin/AdminOrderDetailPage'
+import { PaymentMethodsPanel } from './components/PaymentMethodsPanel'
 import { CustomerOrdersPage } from './components/CustomerOrdersPage'
 import { OrderStatusPage } from './components/OrderStatusPage'
 import { OrderMessages } from './components/OrderMessages'
@@ -1628,10 +1629,7 @@ function CheckoutPage({
                 ))}
               </ul>
               {step === 'payment' && (
-                <div className="checkout-payment-method">
-                  <span><Icon name="lock" size={16} /></span>
-                  <div><strong>Pago con Mercado Pago</strong><small>Los medios y cuotas se muestran al continuar.</small></div>
-                </div>
+                <PaymentMethodsPanel compact />
               )}
               <div className="checkout-page-totals">
                 <div><span>Productos ({cartCount})</span><strong>{money.format(cartTotal)}</strong></div>
@@ -4680,6 +4678,8 @@ function Storefront() {
         </div>
       </section>
 
+      <PaymentMethodsPanel />
+
       <section className="shopping-shortcuts" aria-label="Atajos para comprar en Lúmina">
         <button className="shopping-shortcut-card" type="button" onClick={() => setShoppingGuideOpen(true)}>
           <span className="shopping-shortcut-icon"><Icon name="box" size={22} /></span>
@@ -4700,8 +4700,8 @@ function Storefront() {
         <button className="shopping-shortcut-card" type="button" onClick={() => setShoppingGuideOpen(true)}>
           <span className="shopping-shortcut-icon"><Icon name="lock" size={22} /></span>
           <strong>Medios de pago</strong>
-          <small>Mercado Pago procesa el pago; Lúmina no guarda datos de tarjeta.</small>
-          <span className="shopping-shortcut-action">Conocer el proceso <Icon name="arrow" size={14} /></span>
+          <small>Tarjetas de crédito y débito, procesadas por Mercado Pago.</small>
+          <span className="shopping-shortcut-action">Ver cuotas y promociones <Icon name="arrow" size={14} /></span>
         </button>
         <button
           className="shopping-shortcut-card"
