@@ -22,6 +22,7 @@ import {
   type ProductPaymentPromotion,
 } from './data/products'
 import { ProductPaymentPromotions } from './components/ProductPaymentPromotions'
+import { StorefrontHero } from './components/StorefrontHero'
 import {
   isValidProductPaymentPromotion,
   MAX_PRODUCT_PAYMENT_PROMOTIONS,
@@ -219,24 +220,6 @@ function getShipmentStageLabel(stage: string): string {
   }
   return labels[stage] ?? 'Tu envío tiene una novedad'
 }
-
-const heroSlides = [
-  {
-    image: 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Aros dorados y accesorios de la colección Lúmina',
-    caption: 'Pequeños detalles, grandes momentos',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Bolsos de tonos suaves para todos los días',
-    caption: 'Un favorito para llevar a todas partes',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1590548784585-643d2b9f2925?auto=format&fit=crop&w=1200&q=85',
-    alt: 'Accesorios para crear peinados con personalidad',
-    caption: 'Tu estilo también vive en los detalles',
-  },
-]
 
 const announcementMessages = [
   'Opiniones disponibles tras una compra confirmada',
@@ -1800,7 +1783,7 @@ function ProductRail({
   }
 
   return (
-    <section className="product-rail-section section-wrap" aria-labelledby={`${id}-title`} data-scroll-reveal>
+    <section id={id} className="product-rail-section section-wrap" aria-labelledby={`${id}-title`} data-scroll-reveal>
       <header className="product-rail-heading">
         <div><h2 id={`${id}-title`}>{title}</h2><p>{description}</p></div>
         {railProducts.length > 1 && (
@@ -1847,8 +1830,6 @@ function Storefront() {
   const [activeCategory, setActiveCategory] = useState('Todo')
   const [search, setSearch] = useState('')
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
-  const [heroSlideIndex, setHeroSlideIndex] = useState(0)
-  const [heroPaused, setHeroPaused] = useState(false)
   const [announcementIndex, setAnnouncementIndex] = useState(0)
   const [announcementPaused, setAnnouncementPaused] = useState(false)
   const [shoppingGuideOpen, setShoppingGuideOpen] = useState(false)
@@ -2257,23 +2238,6 @@ function Storefront() {
     }, 6500)
     return () => window.clearInterval(interval)
   }, [announcementPaused])
-
-  useEffect(() => {
-    if (heroPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setHeroSlideIndex((current) => (current + 1) % heroSlides.length)
-      }
-    }, 6500)
-    return () => window.clearInterval(interval)
-  }, [heroPaused])
-
-  useEffect(() => {
-    const nextSlide = heroSlides[(heroSlideIndex + 1) % heroSlides.length]
-    const nextImage = new Image()
-    nextImage.decoding = 'async'
-    nextImage.src = nextSlide.image
-  }, [heroSlideIndex])
 
   useEffect(() => {
     let active = true
@@ -4269,6 +4233,26 @@ function Storefront() {
     document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' })
   }
 
+  function browseCategorySection(category: string, index: number) {
+    if (!activeCatalog.some((product) => product.category === category)) {
+      showCategory(category)
+      return
+    }
+
+    setSearch('')
+    setActiveCategory('Todo')
+    setSaleOnly(false)
+    window.requestAnimationFrame(() => {
+      const section = document.getElementById(`category-${index}`)
+      if (section) {
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        section.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+      } else {
+        showCategory(category)
+      }
+    })
+  }
+
   async function handleCheckAdminAccess() {
     if (!user) return
     setAdminAccessStatus('checking')
@@ -4656,8 +4640,8 @@ function Storefront() {
           </button>
           {!purchasePageOpen ? (
             <nav className="main-nav" aria-label="Navegación de la tienda">
-              {categories.slice(1).map((category) => (
-                <button key={category} onClick={() => showCategory(category)}>
+              {categories.slice(1).map((category, index) => (
+                <button key={category} onClick={() => browseCategorySection(category, index)}>
                   {category}
                 </button>
               ))}
@@ -4720,42 +4704,7 @@ function Storefront() {
         />
       ) : (
         <>
-      <section className="hero" id="inicio">
-        <div className="hero-copy">
-          <span className="eyebrow"><span className="eyebrow-dot" /> ACCESORIOS · SELECCIÓN LÚMINA</span>
-          <h1>Detalles para<br />acompañar <span>tu estilo.</span></h1>
-          <p>Una selección de accesorios y complementos para sumar carácter a lo cotidiano. Explorá, compará y elegí con información clara.</p>
-          <a className="button button-dark" href="#productos">
-            Ver colección <Icon name="arrow" size={17} />
-          </a>
-          <div className="hero-note">
-            <span className="benefit-icon"><Icon name="lock" size={16} /></span>
-            <span><strong>Pago procesado por Mercado Pago</strong> · no guardamos datos de tarjeta</span>
-          </div>
-        </div>
-        <div
-          className="hero-visual"
-          aria-roledescription="carrusel"
-          aria-label="Inspiración Lúmina"
-        >
-          <img
-            key={heroSlides[heroSlideIndex].image}
-            src={heroSlides[heroSlideIndex].image}
-            alt={heroSlides[heroSlideIndex].alt}
-            fetchPriority="high"
-            decoding="async"
-          />
-          <div className="hero-caption">
-            <button type="button" onClick={() => setHeroSlideIndex((current) => (current + heroSlides.length - 1) % heroSlides.length)} aria-label="Imagen anterior">‹</button>
-            <span>{String(heroSlideIndex + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}</span>
-            <span>{heroSlides[heroSlideIndex].caption}</span>
-            <button type="button" onClick={() => setHeroSlideIndex((current) => (current + 1) % heroSlides.length)} aria-label="Siguiente imagen">›</button>
-            <button type="button" onClick={() => setHeroPaused((paused) => !paused)} aria-label={heroPaused ? 'Reanudar carrusel automático' : 'Pausar carrusel automático'} aria-pressed={heroPaused}>
-              {heroPaused ? '▶' : 'Ⅱ'}
-            </button>
-          </div>
-        </div>
-      </section>
+      <StorefrontHero offers={dealProducts} onOpenProduct={openProductDetails} />
 
       <PaymentMethodsPanel />
 
@@ -4839,10 +4788,10 @@ function Storefront() {
           </div>
         </div>
         <div className="category-discovery-grid">
-          {categories.slice(1).map((category) => {
+          {categories.slice(1).map((category, index) => {
             const categoryProduct = activeCatalog.find((product) => product.category === category)
             return (
-              <button className="category-discovery-card" type="button" key={category} onClick={() => showCategory(category)}>
+              <button className="category-discovery-card" type="button" key={category} onClick={() => browseCategorySection(category, index)}>
                 {categoryProduct && <img src={categoryProduct.image} alt="" loading="lazy" />}
                 <span><strong>{category}</strong><small>Explorá la categoría</small></span>
                 <Icon name="arrow" size={17} />
@@ -4882,6 +4831,22 @@ function Storefront() {
             onAdd={addToCart}
             onOpenProduct={openProductDetails}
           />
+          {categories.slice(1).map((category, index) => (
+            <ProductRail
+              key={category}
+              id={`category-${index}`}
+              title={category}
+              description={`Explorá los productos de ${category.toLocaleLowerCase('es-AR')}.`}
+              products={activeCatalog.filter((product) => product.category === category).slice(0, 8)}
+              favorites={favorites}
+              addedProductId={cartFeedbackProductId}
+              reviewSummaries={reviewSummaries}
+              disabled={storeLoading || authLoading}
+              onFavorite={toggleFavorite}
+              onAdd={addToCart}
+              onOpenProduct={openProductDetails}
+            />
+          ))}
         </>
       )}
 

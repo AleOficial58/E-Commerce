@@ -275,7 +275,7 @@ Para revisar el diseño localmente sin enviar correos ni cambiar contraseñas, a
 
 ## Qué está implementado
 
-- Catálogo de 40 productos de ejemplo en `src/data/products.ts`, con búsqueda, filtros, carrusel principal, vitrinas horizontales de ofertas y recomendaciones por categorías favoritas.
+- Catálogo de 40 productos de ejemplo en `src/data/products.ts`, con búsqueda, filtros, banner horizontal rotativo de ofertas basadas en precios publicados, secciones de productos por categoría y recomendaciones por categorías favoritas.
 - Avisos rotativos en la franja superior, y bloqueo del desplazamiento del fondo mientras haya un diálogo abierto.
 - Favoritos persistidos en el navegador y carrito de compra con cantidades.
 - Registro e inicio de sesión con Firebase Authentication.
