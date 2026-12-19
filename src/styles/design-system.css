@@ -142,41 +142,64 @@ body {
   background: linear-gradient(115deg, #e8eee8 0%, #f6f7f2 63%, #eef1eb 100%);
 }
 
-.storefront-enter .hero--promo-banner {
+.storefront-enter .hero--promo-banner,
+.storefront-enter .hero--editorial {
   min-height: 0;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-  gap: clamp(24px, 5vw, 68px);
-  padding: clamp(28px, 4vw, 48px) clamp(28px, 7vw, 104px);
+  width: min(1200px, calc(100% - 48px));
+  margin: 22px auto 28px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  align-items: center;
+  gap: clamp(20px, 3.5vw, 44px);
+  padding: clamp(18px, 2vw, 24px) clamp(24px, 4vw, 56px);
+  border-radius: 12px;
+}
+
+.storefront-enter .hero--promo-banner {
   background:
     radial-gradient(ellipse at 86% 16%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 40%),
     linear-gradient(110deg, var(--accent-soft), var(--cream) 62%, var(--surface-raised));
 }
 
+.storefront-enter .hero--editorial {
+  background: linear-gradient(110deg, var(--accent-soft), var(--cream) 62%, var(--surface-raised));
+}
+
 .storefront-enter .hero-promo-copy {
-  max-width: 590px;
+  max-width: none;
   padding: 0;
 }
 
-.storefront-enter .hero--promo-banner .hero-promo-copy h1 {
-  max-width: 15ch;
-  margin: 15px 0 10px;
-  font-size: clamp(34px, 4vw, 54px);
-  line-height: 1.04;
+.storefront-enter .hero-promo-copy > .button {
+  margin-top: 12px;
 }
 
-.storefront-enter .hero-promo-copy > p {
+.storefront-enter .hero--promo-banner .hero-promo-copy h1 {
+  max-width: 20ch;
+}
+
+.storefront-enter .hero--promo-banner .hero-promo-copy h1,
+.storefront-enter .hero--editorial h1 {
+  margin: 9px 0 7px;
+  font-size: clamp(30px, 3.2vw, 42px);
+  line-height: 1.06;
+}
+
+.storefront-enter .hero-promo-copy > p,
+.storefront-enter .hero--editorial .hero-copy > p {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .hero-promo-prices {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 18px;
-  margin: 17px 0 18px;
+  gap: 14px;
+  margin: 11px 0 12px;
 }
 
 .hero-promo-prices > span {
@@ -210,16 +233,19 @@ body {
 
 .storefront-enter .hero-promo-copy > .button {
   width: fit-content;
+  min-height: 40px;
   gap: 10px;
   padding: 0 18px;
 }
 
-.storefront-enter .hero--promo-banner .hero-note {
-  margin-top: 16px;
+.storefront-enter .hero--promo-banner .hero-note,
+.storefront-enter .hero--editorial .hero-note {
+  display: none;
 }
 
-.storefront-enter .hero--promo-banner .hero-visual--promo {
-  height: clamp(230px, 27vw, 340px);
+.storefront-enter .hero--promo-banner .hero-visual--promo,
+.storefront-enter .hero--editorial .hero-visual {
+  height: clamp(155px, 15.5vw, 200px);
   min-height: 0;
   border: 0;
   border-radius: 12px;
@@ -1375,19 +1401,95 @@ html[data-theme='dark'] .notification-preferences small {
   }
 
   .storefront-enter .hero--promo-banner {
-    gap: 20px;
-    padding: 26px 20px 24px;
+    width: calc(100% - 32px);
+    margin: 16px auto 22px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .62fr);
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px;
   }
 
-  .storefront-enter .hero--promo-banner .hero-promo-copy h1 {
-    font-size: clamp(34px, 9vw, 46px);
+  .storefront-enter .hero--editorial {
+    width: calc(100% - 32px);
+    margin: 16px auto 22px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .62fr);
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px;
   }
 
-  .storefront-enter .hero--promo-banner .hero-visual--promo {
+  .storefront-enter .hero--promo-banner .hero-promo-copy h1,
+  .storefront-enter .hero--editorial h1 {
+    margin: 7px 0 6px;
+    font-size: clamp(25px, 6.2vw, 36px);
+  }
+
+  .storefront-enter .hero-promo-copy {
+    display: block;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-copy > p,
+  .storefront-enter .hero--editorial .hero-copy > p {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-prices {
+    align-items: flex-start;
+    gap: 9px;
+    margin: 8px 0 10px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-prices strong {
+    font-size: 17px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-prices del {
+    font-size: 10px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-prices > b {
+    align-self: center;
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-copy > .button,
+  .storefront-enter .hero--editorial .hero-copy > .button {
+    min-height: 36px;
+    margin-top: 0;
+    padding: 0 12px;
+    font-size: 10px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-visual--promo,
+  .storefront-enter .hero--editorial .hero-visual {
     width: 100%;
     height: auto;
-    max-height: 270px;
-    aspect-ratio: 1.7;
+    min-height: 170px;
+    max-height: none;
+    align-self: stretch;
+    aspect-ratio: auto;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-caption,
+  .storefront-enter .hero--editorial .hero-caption {
+    min-height: 38px;
+    padding: 7px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-caption > span {
+    display: none;
+  }
+
+  .storefront-enter .hero-promo-controls {
+    gap: 4px;
+  }
+
+  .storefront-enter .hero-promo-controls button {
+    width: 25px;
+    height: 25px;
+    font-size: 14px;
   }
 
   .storefront-enter .hero h1 {
@@ -1446,6 +1548,29 @@ html[data-theme='dark'] .notification-preferences small {
 
   .storefront-enter .hero h1 {
     font-size: clamp(39px, 10vw, 46px);
+  }
+
+  .storefront-enter .hero--promo-banner,
+  .storefront-enter .hero--editorial {
+    width: calc(100% - 20px);
+    grid-template-columns: minmax(0, 1fr) minmax(96px, .56fr);
+    gap: 9px;
+    padding: 13px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-copy h1,
+  .storefront-enter .hero--editorial h1 {
+    font-size: clamp(22px, 6.6vw, 28px);
+  }
+
+  .storefront-enter .hero--promo-banner .hero-promo-copy > .button,
+  .storefront-enter .hero--editorial .hero-copy > .button {
+    min-height: 34px;
+  }
+
+  .storefront-enter .hero--promo-banner .hero-visual--promo,
+  .storefront-enter .hero--editorial .hero-visual {
+    min-height: 160px;
   }
 
   .storefront-enter .category-discovery,
