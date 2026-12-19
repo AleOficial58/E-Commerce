@@ -29,6 +29,24 @@ body {
   background: var(--cream);
 }
 
+@keyframes lumina-section-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .storefront-enter [data-scroll-reveal].is-scroll-visible {
+    animation: lumina-section-reveal 620ms cubic-bezier(.22, .68, 0, 1) both;
+  }
+}
+
 .storefront-enter .announcement {
   min-height: 34px;
   border-bottom: 1px solid var(--line);

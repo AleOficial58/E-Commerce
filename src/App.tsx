@@ -1800,7 +1800,7 @@ function ProductRail({
   }
 
   return (
-    <section className="product-rail-section section-wrap" aria-labelledby={`${id}-title`}>
+    <section className="product-rail-section section-wrap" aria-labelledby={`${id}-title`} data-scroll-reveal>
       <header className="product-rail-heading">
         <div><h2 id={`${id}-title`}>{title}</h2><p>{description}</p></div>
         {railProducts.length > 1 && (
@@ -2006,6 +2006,51 @@ function Storefront() {
   useEffect(() => {
     interactionStateRef.current = { favorites, cart, storeLoading, authLoading }
   }, [favorites, cart, storeLoading, authLoading])
+
+  useEffect(() => {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      typeof IntersectionObserver === 'undefined'
+    ) return
+
+    const observedElements = new WeakSet<Element>()
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return
+        entry.target.classList.add('is-scroll-visible')
+        observer.unobserve(entry.target)
+      })
+    }, {
+      rootMargin: '0px 0px -40px 0px',
+      threshold: 0.12,
+    })
+
+    const observeRevealElements = (node: Node) => {
+      if (!(node instanceof Element)) return
+      const elements = [
+        ...(node.matches('[data-scroll-reveal]') ? [node] : []),
+        ...node.querySelectorAll('[data-scroll-reveal]'),
+      ]
+      elements.forEach((element) => {
+        if (observedElements.has(element)) return
+        observedElements.add(element)
+        observer.observe(element)
+      })
+    }
+
+    observeRevealElements(document.body)
+    const mutationObserver = typeof MutationObserver === 'undefined'
+      ? null
+      : new MutationObserver((records) => {
+        records.forEach((record) => record.addedNodes.forEach(observeRevealElements))
+      })
+    mutationObserver?.observe(document.body, { childList: true, subtree: true })
+
+    return () => {
+      mutationObserver?.disconnect()
+      observer.disconnect()
+    }
+  }, [])
 
   useEffect(() => {
     try {
@@ -4714,7 +4759,7 @@ function Storefront() {
 
       <PaymentMethodsPanel />
 
-      <section className="shopping-shortcuts" aria-label="Atajos para comprar en Lúmina">
+      <section className="shopping-shortcuts" aria-label="Atajos para comprar en Lúmina" data-scroll-reveal>
         <button className="shopping-shortcut-card" type="button" onClick={() => setShoppingGuideOpen(true)}>
           <span className="shopping-shortcut-icon"><Icon name="box" size={22} /></span>
           <strong>Envío sin cargo</strong>
@@ -4783,7 +4828,7 @@ function Storefront() {
         </button>
       </section>
 
-      <section className="category-discovery section-wrap" aria-labelledby="category-discovery-title">
+      <section className="category-discovery section-wrap" aria-labelledby="category-discovery-title" data-scroll-reveal>
         <div className="discovery-heading">
           <div><span className="eyebrow section-eyebrow">EXPLORÁ LA COLECCIÓN</span><h2 id="category-discovery-title">Encontrá tu categoría</h2></div>
           <div className="discovery-actions">
@@ -4840,7 +4885,7 @@ function Storefront() {
         </>
       )}
 
-      <section className="collection section-wrap" id="productos">
+      <section className="collection section-wrap" id="productos" data-scroll-reveal>
         <div className="section-heading">
           <div>
             <span className="eyebrow section-eyebrow">CATÁLOGO LÚMINA</span>
@@ -4916,7 +4961,7 @@ function Storefront() {
         )}
       </section>
 
-      <section className="inspiration" id="novedades">
+      <section className="inspiration" id="novedades" data-scroll-reveal>
         <div className="inspiration-image">
           <img src="https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=1000&q=85" alt="Inspiración de accesorios dorados para combinar" loading="lazy" />
           <span className="image-caption">UN TOQUE DE COLOR CAMBIA TODO</span>
@@ -4929,7 +4974,7 @@ function Storefront() {
         </div>
       </section>
 
-      <section className="newsletter">
+      <section className="newsletter" data-scroll-reveal>
         <span className="eyebrow">INFORMACIÓN ANTES DE DECIDIR</span>
         <h2>Elegí con claridad.<br /><span>Comprá a tu ritmo.</span></h2>
         <p>Consultá precio, disponibilidad, características y opiniones verificadas antes de continuar al pago.</p>

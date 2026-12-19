@@ -45,6 +45,7 @@ export function PaymentMethodsPanel({ compact = false }: PaymentMethodsPanelProp
     <section
       className={`payment-methods-panel${compact ? ' payment-methods-panel--compact' : ''}`}
       aria-label="Medios de pago y promociones"
+      data-scroll-reveal={compact ? undefined : ''}
     >
       <div className="payment-methods-intro">
         <span className="payment-methods-lock" aria-hidden="true">
